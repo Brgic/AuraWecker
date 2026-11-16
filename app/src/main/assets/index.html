@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AuraWecker</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#f2f2f4;font-family:Roboto,"Segoe UI",-apple-system,sans-serif}
+input,textarea{-webkit-user-select:text;user-select:text}
+button{font-family:inherit;cursor:pointer}
+:root{--acc:#ffb454;--mut:#8a8a93;--dim:#5b5b63;--card:rgba(255,255,255,.06);--night:#b8620f}
+
+#stage{position:fixed;top:0;left:0;right:0;bottom:0;background:#0a0a0c;overflow:hidden}
+
+/* Aura: weicher, langsam wandernder Farbschein */
+.aura{position:absolute;width:160vmax;height:160vmax;left:-30vmax;top:-30vmax;opacity:.55;
+  background:radial-gradient(closest-side at 30% 35%,rgba(255,150,60,.35),transparent 70%),
+             radial-gradient(closest-side at 70% 65%,rgba(90,110,255,.28),transparent 70%);
+  animation:drift 48s ease-in-out infinite alternate;will-change:transform}
+@keyframes drift{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(-8vmax,6vmax) rotate(25deg)}}
+body.morning .aura{background:radial-gradient(closest-side at 30% 35%,rgba(255,170,80,.45),transparent 70%),radial-gradient(closest-side at 70% 65%,rgba(255,110,140,.22),transparent 70%)}
+body.evening .aura{background:radial-gradient(closest-side at 30% 35%,rgba(255,110,60,.32),transparent 70%),radial-gradient(closest-side at 70% 65%,rgba(120,70,220,.30),transparent 70%)}
+
+/* Startansicht */
+#home{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform 1s ease}
+#clock{font-size:31vmin;font-weight:200;letter-spacing:-.04em;line-height:.9;font-variant-numeric:tabular-nums;transition:color 1.5s}
+#date{margin-top:2.6vmin;font-size:4.6vmin;color:var(--mut);letter-spacing:.02em}
+#snoozeinfo{margin-top:3vmin;font-size:4vmin;color:var(--acc);display:none}
+
+#dock{position:absolute;left:4vmin;right:4vmin;bottom:4vmin;height:17vmin;border-radius:5vmin;
+  background:rgba(28,28,34,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.06);display:flex;align-items:center;padding:0 3vmin;transition:opacity 1s}
+.dk{display:flex;align-items:center;flex:1;min-width:0}
+.dk svg{width:6.5vmin;height:6.5vmin;flex:none;margin-right:2vmin}
+.dk .t1{font-size:4.4vmin;white-space:nowrap}
+.dk .t2{font-size:3.2vmin;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk.alarm .t1{color:var(--acc)}
+.dk.alarm.none .t1{color:var(--dim)}
+.dbtn{width:12vmin;height:12vmin;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#f2f2f4;display:flex;align-items:center;justify-content:center;margin-left:2vmin;flex:none}
+.dbtn svg{width:6vmin;height:6vmin}
+.dbtn:active{background:rgba(255,180,84,.25)}
+#conn{position:absolute;top:3vmin;right:3.5vmin;font-size:3vmin;color:#ff6b6b;display:none;align-items:center}
+#conn i{width:2vmin;height:2vmin;border-radius:50%;background:#ff6b6b;display:inline-block;margin-right:1.4vmin}
+
+/* Nacht */
+body.night #stage{background:#000}
+body.night .aura,body.night #dock{opacity:0;pointer-events:none}
+body.night #clock{color:var(--night)}
+body.night #date{color:#5a3208}
+body.night #snoozeinfo{color:var(--night)}
+#nightalarm{position:absolute;bottom:6vmin;left:0;right:0;text-align:center;color:#5a3208;font-size:4vmin;display:none}
+body.night #nightalarm{display:block}
+body.peek #stage{filter:sepia(.6) brightness(.55)}
+
+/* Sonnenaufgang */
+#sunrise{position:absolute;top:0;left:0;right:0;bottom:0;opacity:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 115%,#ffd28a 0%,#ff8a3d 28%,#7a2d12 58%,#000 85%);transition:opacity 3s linear}
+
+/* Ansichten (Wecker / Musik) */
+.sheet{position:absolute;top:0;left:0;right:0;bottom:0;background:#0a0a0c;transform:translateY(100%);visibility:hidden;pointer-events:none;
+  transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s linear .35s;display:flex;flex-direction:column;z-index:5}
+.sheet.open{transform:translateY(0);visibility:visible;pointer-events:auto;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.sh-head{display:flex;align-items:center;padding:4vmin 4vmin 2vmin}
+.sh-head h2{flex:1;margin:0;font-size:6vmin;font-weight:600}
+.x{width:11vmin;height:11vmin;border-radius:50%;border:0;background:var(--card);color:#f2f2f4;display:flex;align-items:center;justify-content:center}
+.x svg{width:5.5vmin;height:5.5vmin}
+.sh-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:1vmin 4vmin 5vmin}
+.card{background:var(--card);border-radius:4.5vmin;padding:3.6vmin 4vmin;margin-bottom:3vmin}
+.card.off{opacity:.55}
+.row{display:flex;align-items:center;justify-content:space-between}
+.lbl{color:var(--mut);font-size:3.1vmin;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2.4vmin}
+.lbl b{float:right;color:var(--acc);font-weight:400;letter-spacing:0}
+
+.tset{display:flex;align-items:center}
+.tnum{font-size:13vmin;font-weight:200;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.tnum span{display:inline-block;min-width:1.15em;text-align:center}
+.tcol{color:var(--dim);margin:0 .5vmin}
+.st{display:flex;flex-direction:column;margin:0 1vmin}
+.st button{width:9vmin;height:7vmin;border:0;border-radius:2.4vmin;background:rgba(255,255,255,.07);color:#f2f2f4;font-size:4.6vmin;line-height:1;margin:.5vmin 0}
+.st button:active{background:rgba(255,180,84,.3)}
+
+.sw{width:14vmin;height:8vmin;border-radius:4vmin;background:#2a2a30;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:.8vmin;left:.8vmin;width:6.4vmin;height:6.4vmin;border-radius:50%;background:#f2f2f4;transition:left .2s}
+.sw.on{background:var(--acc)}
+.sw.on::after{left:6.8vmin;background:#0a0a0c}
+
+.chips{display:flex;flex-wrap:wrap;margin:2.6vmin -.8vmin 0}
+.chip{border:0;font-size:3.6vmin;padding:2vmin 3.4vmin;border-radius:99px;background:rgba(255,255,255,.07);color:var(--mut);margin:.8vmin}
+.chip.sel{background:#f2f2f4;color:#0a0a0c;font-weight:600}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:9vmin;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:1.6vmin;border-radius:1vmin;background:#2a2a30}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;height:7vmin;border-radius:50%;background:var(--acc);margin-top:-2.7vmin;border:0}
+.big{width:100%;border:0;border-radius:4vmin;padding:4vmin;font-size:4.4vmin;font-weight:600;background:rgba(255,255,255,.08);color:#f2f2f4}
+.big.acc{background:var(--acc);color:#0a0a0c}
+
+/* Musik */
+.pl{text-align:center}
+.art{width:42vmin;height:42vmin;border-radius:5vmin;background:#18181d center/cover no-repeat;margin:1vmin auto 4vmin;display:flex;align-items:center;justify-content:center}
+.art svg{width:16vmin;height:16vmin;color:#33333b}
+.mt{font-size:5.2vmin;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ma{font-size:4vmin;color:var(--mut);margin-top:1vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:5vmin}
+.ctl{display:flex;align-items:center;justify-content:center;margin:4vmin 0 2vmin}
+.ctl button{border:0;background:none;color:#f2f2f4;width:14vmin;height:14vmin;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 2.5vmin}
+.ctl button svg{width:8vmin;height:8vmin}
+.ctl .pp{background:#f2f2f4;color:#0a0a0c;width:18vmin;height:18vmin}
+.ctl .pp svg{width:9vmin;height:9vmin}
+.vrow{display:flex;align-items:center}
+.vrow svg{width:6vmin;height:6vmin;color:var(--mut);flex:none;margin-right:3vmin}
+.hint{color:var(--dim);text-align:center;padding:8vmin 2vmin;font-size:4vmin}
+
+/* Klingeln */
+#ring{position:absolute;top:0;left:0;right:0;bottom:0;z-index:20;background:radial-gradient(ellipse at 50% 120%,rgba(255,140,60,.45),rgba(10,10,12,0) 65%),#0a0a0c;display:none;flex-direction:column;align-items:center;justify-content:center;padding:6vmin}
+#ring.show{display:flex}
+#ring .rt{font-size:30vmin;font-weight:200;letter-spacing:-.04em;line-height:.9;animation:pulse 1.8s ease-in-out infinite}
+#ring .rs{color:var(--mut);font-size:4.6vmin;margin:3vmin 0 7vmin}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.rb{display:flex;width:100%}
+.rb button{flex:1;border:0;border-radius:6vmin;padding:7vmin 2vmin;font-size:5.6vmin;font-weight:600;margin:0 1.5vmin}
+.rb .s{background:rgba(255,180,84,.16);color:var(--acc)}
+.rb .o{background:#f2f2f4;color:#0a0a0c}
+
+/* Einstellungen */
+#tapzone{position:absolute;top:0;left:0;width:16vmin;height:16vmin;z-index:30}
+#settings{z-index:40}
+.fld{margin-bottom:3vmin}
+.fld label{display:block;color:var(--mut);font-size:3.2vmin;margin-bottom:1.4vmin}
+.fld input[type=text],.fld input[type=time],.fld textarea{width:100%;background:#18181d;border:1px solid #26262c;color:#f2f2f4;border-radius:3vmin;padding:3vmin;font-size:3.8vmin;font-family:inherit;outline:none}
+.fld textarea{height:22vmin;resize:none;font-size:3vmin}
+.two{display:flex}
+.two .fld{flex:1}
+.two .fld+.fld{margin-left:3vmin}
+.status{font-size:3.4vmin;color:var(--mut);margin-bottom:3vmin}
+.status.ok{color:#5fd38d}.status.err{color:#ff6b6b}
+.gap{height:3vmin}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="aura"></div>
+  <div id="sunrise"></div>
+
+  <div id="home">
+    <div id="clock">--:--</div>
+    <div id="date"></div>
+    <div id="snoozeinfo"></div>
+  </div>
+  <div id="nightalarm"></div>
+  <div id="conn"><i></i>Keine Verbindung</div>
+
+  <div id="dock">
+    <div class="dk" id="dkWeather">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" id="wxIcon"></svg>
+      <div style="min-width:0"><div class="t1" id="wxTemp">–</div><div class="t2" id="wxText">Aussen</div></div>
+    </div>
+    <div class="dk alarm none" id="dkAlarm">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.6M4 5l3-2.5M20 5l-3-2.5"/></svg>
+      <div style="min-width:0"><div class="t1" id="alTime">Aus</div><div class="t2" id="alText">Kein Wecker</div></div>
+    </div>
+    <button class="dbtn" id="btnAlarm" aria-label="Wecker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.6M4 5l3-2.5M20 5l-3-2.5"/></svg></button>
+    <button class="dbtn" id="btnMusic" aria-label="Musik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+  </div>
+
+  <!-- Wecker -->
+  <div class="sheet" id="shAlarm">
+    <div class="sh-head"><h2>Wecker</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-body" id="alarmBody"></div>
+  </div>
+
+  <!-- Musik -->
+  <div class="sheet" id="shMusic">
+    <div class="sh-head"><h2>Musik</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-body" id="musicBody"></div>
+  </div>
+
+  <!-- Klingeln -->
+  <div id="ring">
+    <div class="rt" id="ringTime">--:--</div>
+    <div class="rs">Guten Morgen</div>
+    <div class="rb"><button class="s" id="btnSnooze">Schlummern</button><button class="o" id="btnStop">Aus</button></div>
+  </div>
+
+  <!-- Einstellungen (5x oben links tippen) -->
+  <div id="tapzone"></div>
+  <div class="sheet" id="settings">
+    <div class="sh-head"><h2>Einstellungen</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-body">
+      <div class="status" id="stStatus">Nicht verbunden</div>
+      <div class="fld"><label>Home-Assistant-Adresse</label><input type="text" id="cfgUrl" placeholder="http://192.168.1.54:8123" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="fld"><label>Langlebiges Zugriffstoken (Profil → Sicherheit)</label><textarea id="cfgToken" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></div>
+      <div class="two">
+        <div class="fld"><label>Nachtmodus ab</label><input type="time" id="cfgNightFrom"></div>
+        <div class="fld"><label>Nachtmodus bis</label><input type="time" id="cfgNightTo"></div>
+      </div>
+      <div class="fld"><label>Helligkeit Tag <b id="lbDay" style="float:right;color:var(--acc);font-weight:400"></b></label><input type="range" id="cfgDay" min="10" max="100" step="5"></div>
+      <div class="fld"><label>Helligkeit Nacht <b id="lbNight" style="float:right;color:var(--acc);font-weight:400"></b></label><input type="range" id="cfgNight" min="1" max="30" step="1"></div>
+      <div class="card row" style="margin-bottom:4vmin"><div>Sonnenaufgang 10 Min. vor dem Wecker</div><div class="sw" id="cfgSunrise"></div></div>
+      <button class="big acc" id="cfgSave">Speichern &amp; verbinden</button>
+      <div class="gap"></div>
+      <button class="big" id="cfgTestSunrise">Sonnenaufgang testen (20 s)</button>
+      <div class="gap"></div>
+      <button class="big" id="cfgReload">App neu laden</button>
+      <div class="status" style="margin-top:4vmin" id="stVersion"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ---------- Zuordnung zu Home Assistant (bei Bedarf anpassen) ---------- */
+var E = {
+  alarms: [
+    {name: 'Wecker 1', on: 'input_boolean.wecker_1_aktiv', time: 'input_datetime.wecker_1_zeit', days: 'input_select.wecker_1_tage'},
+    {name: 'Wecker 2', on: 'input_boolean.wecker_2_aktiv', time: 'input_datetime.wecker_2_zeit', days: 'input_select.wecker_2_tage'}
+  ],
+  ringing: 'input_boolean.wecker_klingelt',
+  snoozeTimer: 'timer.wecker_schlummer',
+  room: 'input_select.wecker_raum',
+  music: 'input_select.wecker_musik',
+  volume: 'input_number.wecker_lautstarke',
+  snoozeMin: 'input_number.wecker_schlummer_minuten',
+  speakerDefault: 'input_text.wecker_lautsprecher_steuerung',
+  scriptStart: 'script.wecker_starten',
+  scriptStop: 'script.wecker_stoppen',
+  scriptSnooze: 'script.wecker_schlummern',
+  weather: 'weather.weather_at_4813',
+  outTemp: 'sensor.temperature_at_4813',
+  players: [
+    {name: 'Schlafzimmer', id: 'media_player.schlafzimmer_2'},
+    {name: 'Wohnzimmer', id: 'media_player.wohnzimmer_2'},
+    {name: 'Büro', id: 'media_player.buro_2'},
+    {name: 'Dusche', id: 'media_player.dusche_2'}
+  ]
+};
+var DAYS = ['Werktage', 'Wochenende', 'Täglich', 'Einmalig'];
+var WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+var WDS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+var MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+var WX = {
+  'clear-night': 'Klar', 'cloudy': 'Bewölkt', 'fog': 'Nebel', 'hail': 'Hagel', 'lightning': 'Gewitter',
+  'lightning-rainy': 'Gewitter', 'partlycloudy': 'Teilw. bewölkt', 'pouring': 'Starkregen', 'rainy': 'Regen',
+  'snowy': 'Schnee', 'snowy-rainy': 'Schneeregen', 'sunny': 'Sonnig', 'windy': 'Windig', 'windy-variant': 'Windig', 'exceptional': 'Unwetter'
+};
+var ICON = {
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  cloud: '<path d="M7 18h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.2 3.2 0 0 0 7 18z"/>',
+  rain: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.2 3.2 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  snow: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.2 3.2 0 0 0 7 15z"/><path d="M8 19h.01M12 20h.01M16 19h.01"/>',
+  storm: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.6 1.6A3.2 3.2 0 0 0 7 15z"/><path d="M12.5 15.5l-2 3.5h3l-2 3.5"/>',
+  fog: '<path d="M4 9h16M3 13h18M5 17h14"/>'
+};
+var SVG = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 6v12l-8.5-6zM6 6h2v12H6z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6v12l8.5-6zM16 6h2v12h-2z"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>'
+};
+
+/* ---------- Einstellungen ---------- */
+var CFG_KEY = 'aurawecker.cfg';
+var cfg = {url: '', token: '', nightFrom: '22:00', nightTo: '06:00', day: 80, night: 4, sunrise: true};
+function loadCfg() {
+  try { var c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); for (var k in c) cfg[k] = c[k]; } catch (e) {}
+}
+function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} }
+function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ---------- Hilfen ---------- */
+function $(id) { return document.getElementById(id); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+function st(id) { return S[id] ? S[id].state : null; }
+function at(id, k) { return S[id] && S[id].attributes ? S[id].attributes[k] : undefined; }
+function minutesOf(hhmm) { var p = String(hhmm || '0:0').split(':'); return (+p[0]) * 60 + (+p[1]); }
+function setBrightness(v) { try { if (window.Android && window.Android.setBrightness) window.Android.setBrightness(v); } catch (e) {} }
+
+/* ---------- Home-Assistant-Verbindung (WebSocket) ---------- */
+var S = {};               // entity_id -> {state, attributes}
+var ws = null, msgId = 1, connected = false, retry = 0, retryTimer = null;
+function watchList() {
+  var l = [E.ringing, E.snoozeTimer, E.room, E.music, E.volume, E.snoozeMin, E.speakerDefault, E.weather, E.outTemp];
+  E.alarms.forEach(function (a) { l.push(a.on, a.time, a.days); });
+  E.players.forEach(function (p) { l.push(p.id); });
+  return l;
+}
+function baseUrl() { return String(cfg.url || '').trim().replace(/\/+$/, ''); }
+function connect() {
+  clearTimeout(retryTimer);
+  if (ws) { try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
+  var b = baseUrl();
+  if (!b || !cfg.token) { setConn(false, 'Bitte Adresse und Token eintragen'); return; }
+  var wsUrl = b.replace(/^http/i, 'ws') + '/api/websocket';
+  setConn(false, 'Verbinde …');
+  try { ws = new WebSocket(wsUrl); } catch (e) { setConn(false, 'Ungültige Adresse'); return; }
+  ws.onmessage = function (ev) {
+    var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.type === 'auth_required') ws.send(JSON.stringify({type: 'auth', access_token: String(cfg.token).trim()}));
+    else if (m.type === 'auth_invalid') { setConn(false, 'Token ungültig'); try { ws.onclose = null; ws.close(); } catch (e) {} }
+    else if (m.type === 'auth_ok') {
+      retry = 0; setConn(true, 'Verbunden mit Home Assistant ' + (m.ha_version || ''));
+      ws.send(JSON.stringify({id: msgId++, type: 'subscribe_entities', entity_ids: watchList()}));
+    } else if (m.type === 'event' && m.event && (m.event.a || m.event.c || m.event.r)) applyDiff(m.event);
+    else if (m.type === 'result' && m.success === false && m.error) toast('Fehler: ' + m.error.message);
+  };
+  ws.onclose = function () {
+    setConn(false, 'Verbindung getrennt – neuer Versuch …');
+    retry = Math.min(retry + 1, 6);
+    retryTimer = setTimeout(connect, 1000 * Math.pow(2, retry));
+  };
+  ws.onerror = function () {};
+}
+function applyDiff(ev) {
+  var id, d;
+  if (ev.a) for (id in ev.a) { d = ev.a[id]; S[id] = {state: d.s, attributes: d.a || {}}; }
+  if (ev.c) for (id in ev.c) {
+    d = ev.c[id]; if (!S[id]) S[id] = {state: null, attributes: {}};
+    if (d['+']) {
+      if (d['+'].s !== undefined) S[id].state = d['+'].s;
+      if (d['+'].a) for (var k in d['+'].a) S[id].attributes[k] = d['+'].a[k];
+    }
+    if (d['-'] && d['-'].a) d['-'].a.forEach(function (k) { delete S[id].attributes[k]; });
+  }
+  if (ev.r) ev.r.forEach(function (rid) { delete S[rid]; });
+  renderAll();
+}
+function call(domain, service, data, entity) {
+  if (!ws || !connected) { toast('Keine Verbindung zu Home Assistant'); return; }
+  var m = {id: msgId++, type: 'call_service', domain: domain, service: service, service_data: data || {}};
+  if (entity) m.target = {entity_id: entity};
+  ws.send(JSON.stringify(m));
+}
+function setConn(ok, text) {
+  connected = ok;
+  $('conn').style.display = ok || !cfg.token ? 'none' : 'flex';
+  var s = $('stStatus'); s.textContent = text; s.className = 'status ' + (ok ? 'ok' : (cfg.token ? 'err' : ''));
+}
+var toastT = null;
+function toast(t) {
+  var el = $('toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.style.cssText = 'position:absolute;left:50%;top:5vmin;transform:translateX(-50%);background:#26262c;color:#f2f2f4;padding:2.4vmin 4vmin;border-radius:99px;font-size:3.4vmin;z-index:60;transition:opacity .3s'; $('stage').appendChild(el); }
+  el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, 2600);
+}
+
+/* ---------- Nächster Wecker ---------- */
+function nextAlarm() {
+  var now = new Date(), best = null;
+  E.alarms.forEach(function (a) {
+    if (st(a.on) !== 'on') return;
+    var t = st(a.time); if (!t) return;
+    var mode = st(a.days) || 'Täglich', p = t.split(':');
+    for (var k = 0; k < 8; k++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, +p[0], +p[1], 0);
+      if (d <= now) continue;
+      var w = d.getDay();
+      var ok = mode === 'Täglich' || mode === 'Einmalig' || (mode === 'Werktage' && w >= 1 && w <= 5) || (mode === 'Wochenende' && (w === 0 || w === 6));
+      if (ok) { if (!best || d < best.date) best = {date: d, alarm: a}; break; }
+    }
+  });
+  return best;
+}
+function alarmLabel(n) {
+  if (!n) return null;
+  var now = new Date(), d = n.date;
+  var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  var day = d.toDateString() === now.toDateString() ? 'Heute' : (d.toDateString() === tomorrow.toDateString() ? 'Morgen' : WD[d.getDay()]);
+  var mins = Math.round((d - now) / 60000), h = Math.floor(mins / 60), m = mins % 60;
+  return {time: pad(d.getHours()) + ':' + pad(d.getMinutes()), day: day, inText: 'in ' + (h ? h + ' Std ' : '') + m + ' Min'};
+}
+
+/* ---------- Nacht, Sonnenaufgang, Helligkeit ---------- */
+var peekUntil = 0, testSunriseUntil = 0, lastBright = null, shift = {x: 0, y: 0};
+function isNightTime(now) {
+  var m = now.getHours() * 60 + now.getMinutes(), f = minutesOf(cfg.nightFrom), t = minutesOf(cfg.nightTo);
+  return f > t ? (m >= f || m < t) : (m >= f && m < t);
+}
+function sunriseProgress(now) {
+  if (testSunriseUntil > now.getTime()) return 1 - (testSunriseUntil - now.getTime()) / 20000;
+  if (!cfg.sunrise) return 0;
+  var n = nextAlarm(); if (!n) return 0;
+  var left = (n.date - now) / 60000;
+  return left <= 10 && left > 0 ? 1 - left / 10 : 0;
+}
+function applyMode() {
+  var now = new Date(), ringing = st(E.ringing) === 'on';
+  var sr = ringing ? 0 : sunriseProgress(now);
+  var night = !ringing && isNightTime(now) && sr === 0 && peekUntil < now.getTime();
+  var peek = peekUntil >= now.getTime();
+  document.body.classList.toggle('night', night);
+  document.body.classList.toggle('peek', peek && isNightTime(now) && !ringing);
+  var h = now.getHours();
+  document.body.classList.toggle('morning', h >= 5 && h < 11);
+  document.body.classList.toggle('evening', h >= 17 || h < 5);
+  $('sunrise').style.opacity = sr > 0 ? Math.min(1, .15 + sr * .85) : 0;
+  var b;
+  if (ringing) b = 1;
+  else if (sr > 0) b = cfg.night / 100 + (1 - cfg.night / 100) * sr;
+  else if (night) b = cfg.night / 100;
+  else if (peek) b = Math.max(cfg.night / 100, .15);
+  else b = cfg.day / 100;
+  b = Math.round(b * 100) / 100;
+  if (b !== lastBright) { lastBright = b; setBrightness(b); }
+}
+
+/* ---------- Anzeige ---------- */
+function renderClock() {
+  var now = new Date();
+  $('clock').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  $('ringTime').textContent = $('clock').textContent;
+  $('date').textContent = WD[now.getDay()] + ', ' + now.getDate() + '. ' + MON[now.getMonth()];
+  // Pixel-Verschiebung gegen Einbrennen (nur nachts, jede Minute)
+  if (document.body.classList.contains('night')) {
+    shift = {x: Math.round(Math.random() * 16 - 8), y: Math.round(Math.random() * 16 - 8)};
+  } else shift = {x: 0, y: 0};
+  $('home').style.transform = 'translate(' + shift.x + 'px,' + shift.y + 'px)';
+}
+function renderDock() {
+  var t = st(E.outTemp), w = st(E.weather);
+  if (t === null || t === undefined) t = at(E.weather, 'temperature');
+  $('wxTemp').textContent = t !== null && t !== undefined && t !== 'unavailable' ? Math.round(+t) + '°' : '–';
+  $('wxText').textContent = WX[w] || 'Aussen';
+  var ic = 'cloud';
+  if (w === 'sunny') ic = 'sun'; else if (w === 'clear-night') ic = 'moon';
+  else if (w === 'rainy' || w === 'pouring') ic = 'rain'; else if (w === 'snowy' || w === 'snowy-rainy' || w === 'hail') ic = 'snow';
+  else if (w === 'lightning' || w === 'lightning-rainy' || w === 'exceptional') ic = 'storm'; else if (w === 'fog') ic = 'fog';
+  $('wxIcon').innerHTML = ICON[ic];
+
+  var l = alarmLabel(nextAlarm()), dk = $('dkAlarm');
+  if (l) { dk.classList.remove('none'); $('alTime').textContent = l.time; $('alText').textContent = l.day + ' · ' + l.inText; $('nightalarm').textContent = '⏰ ' + l.day + ' ' + l.time; }
+  else { dk.classList.add('none'); $('alTime').textContent = 'Aus'; $('alText').textContent = 'Kein Wecker'; $('nightalarm').textContent = ''; }
+
+  var tm = S[E.snoozeTimer], si = $('snoozeinfo');
+  if (tm && tm.state === 'active' && tm.attributes.finishes_at) {
+    var f = new Date(tm.attributes.finishes_at);
+    si.style.display = 'block'; si.textContent = 'Schlummern bis ' + pad(f.getHours()) + ':' + pad(f.getMinutes()) + '  ·  tippen zum Beenden';
+  } else si.style.display = 'none';
+}
+function renderRing() {
+  $('ring').classList.toggle('show', st(E.ringing) === 'on');
+}
+
+/* Wecker-Ansicht */
+var pending = {};    // alarm index -> {h, m, timer}
+function alarmTime(i) {
+  if (pending[i]) return {h: pending[i].h, m: pending[i].m};
+  var t = st(E.alarms[i].time) || '06:30:00', p = t.split(':');
+  return {h: +p[0], m: +p[1]};
+}
+function renderAlarmSheet() {
+  if (!$('shAlarm').classList.contains('open')) return;
+  var h = '';
+  E.alarms.forEach(function (a, i) {
+    var on = st(a.on) === 'on', t = alarmTime(i), mode = st(a.days);
+    h += '<div class="card' + (on ? '' : ' off') + '">' +
+      '<div class="row"><div class="lbl" style="margin:0">' + esc(a.name) + '</div><div class="sw' + (on ? ' on' : '') + '" data-act="toggle" data-i="' + i + '"></div></div>' +
+      '<div class="tset" style="margin-top:2vmin">' +
+        '<div class="st"><button data-act="h+" data-i="' + i + '">+</button><button data-act="h-" data-i="' + i + '">−</button></div>' +
+        '<div class="tnum"><span>' + pad(t.h) + '</span><span class="tcol">:</span><span>' + pad(t.m) + '</span></div>' +
+        '<div class="st"><button data-act="m+" data-i="' + i + '">+</button><button data-act="m-" data-i="' + i + '">−</button></div>' +
+      '</div>' +
+      '<div class="chips">' + DAYS.map(function (d) { return '<button class="chip' + (mode === d ? ' sel' : '') + '" data-act="days" data-i="' + i + '" data-v="' + d + '">' + d + '</button>'; }).join('') + '</div>' +
+    '</div>';
+  });
+  var rooms = at(E.room, 'options') || [], musics = at(E.music, 'options') || [];
+  var vol = Math.round(+st(E.volume) || 35), snz = Math.round(+st(E.snoozeMin) || 9);
+  h += '<div class="card"><div class="lbl">Raum</div><div class="chips" style="margin-top:0">' +
+    rooms.map(function (r) { return '<button class="chip' + (st(E.room) === r ? ' sel' : '') + '" data-act="sel" data-e="room" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="card"><div class="lbl">Musik</div><div class="chips" style="margin-top:0">' +
+    musics.map(function (r) { return '<button class="chip' + (st(E.music) === r ? ' sel' : '') + '" data-act="sel" data-e="music" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div></div>';
+  h += '<div class="card"><div class="lbl">Lautstärke <b id="vLbl">' + vol + ' %</b></div>' +
+    '<input type="range" min="5" max="80" step="5" value="' + vol + '" data-act="num" data-e="volume" data-lbl="vLbl" data-u=" %">' +
+    '<div class="lbl" style="margin-top:2vmin">Schlummern <b id="sLbl">' + snz + ' Min</b></div>' +
+    '<input type="range" min="1" max="30" step="1" value="' + snz + '" data-act="num" data-e="snoozeMin" data-lbl="sLbl" data-u=" Min"></div>';
+  h += '<button class="big" data-act="test">Wecker jetzt testen</button>';
+  $('alarmBody').innerHTML = h;
+}
+function alarmAction(el) {
+  var act = el.getAttribute('data-act'), i = +el.getAttribute('data-i'), a = E.alarms[i];
+  if (act === 'toggle') { call('input_boolean', 'toggle', {}, a.on); }
+  else if (act === 'days') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, a.days); }
+  else if (act === 'sel') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, E[el.getAttribute('data-e')]); }
+  else if (act === 'test') { call('script', 'turn_on', {}, E.scriptStart); toast('Wecker wird getestet'); }
+  else if (/^[hm][+-]$/.test(act)) {
+    var t = alarmTime(i);
+    if (act === 'h+') t.h = (t.h + 1) % 24; if (act === 'h-') t.h = (t.h + 23) % 24;
+    if (act === 'm+') t.m = (t.m + 5) % 60; if (act === 'm-') t.m = (t.m + 55) % 60;
+    if (pending[i]) clearTimeout(pending[i].timer);
+    pending[i] = {h: t.h, m: t.m, timer: setTimeout(function () {
+      var p = pending[i]; delete pending[i];
+      call('input_datetime', 'set_datetime', {time: pad(p.h) + ':' + pad(p.m) + ':00'}, a.time);
+    }, 900)};
+    renderAlarmSheet(); renderDock();
+    return;
+  }
+}
+
+/* Musik-Ansicht */
+function currentPlayer() {
+  var saved = lsGet('aurawecker.player', '');
+  if (saved) return saved;
+  var d = st(E.speakerDefault);
+  return d && d.indexOf('media_player.') === 0 ? d : E.players[0].id;
+}
+var volDrag = false;
+function renderMusicSheet() {
+  if (!$('shMusic').classList.contains('open') || volDrag) return;
+  var pid = currentPlayer(), p = S[pid];
+  var h = '<div class="chips" style="margin:0 -.8vmin 3vmin;justify-content:center">' + E.players.map(function (x) {
+    return '<button class="chip' + (x.id === pid ? ' sel' : '') + '" data-act="player" data-v="' + x.id + '">' + esc(x.name) + '</button>';
+  }).join('') + '</div>';
+  if (!p || p.state === 'unavailable') {
+    h += '<div class="hint">Lautsprecher nicht erreichbar</div>';
+  } else {
+    var a = p.attributes || {}, pic = a.entity_picture_local || a.entity_picture || '';
+    if (pic && pic.charAt(0) === '/') pic = baseUrl() + pic;
+    var playing = p.state === 'playing';
+    var vol = Math.round((a.volume_level || 0) * 100);
+    h += '<div class="pl"><div class="art" style="' + (pic ? 'background-image:url(\'' + esc(pic) + '\')' : '') + '">' + (pic ? '' : SVG.note) + '</div>' +
+      '<div class="mt">' + esc(a.media_title || (playing ? '' : 'Nichts läuft')) + '</div>' +
+      '<div class="ma">' + esc(a.media_artist || '') + '</div>' +
+      '<div class="ctl"><button data-act="prev">' + SVG.prev + '</button><button class="pp" data-act="pp">' + (playing ? SVG.pause : SVG.play) + '</button><button data-act="next">' + SVG.next + '</button></div>' +
+      '<div class="vrow">' + SVG.vol + '<input type="range" min="0" max="100" step="2" value="' + vol + '" data-act="vol"></div></div>';
+  }
+  $('musicBody').innerHTML = h;
+}
+function musicAction(el) {
+  var act = el.getAttribute('data-act'), pid = currentPlayer();
+  if (act === 'player') { lsSet('aurawecker.player', el.getAttribute('data-v')); renderMusicSheet(); }
+  else if (act === 'pp') call('media_player', 'media_play_pause', {}, pid);
+  else if (act === 'next') call('media_player', 'media_next_track', {}, pid);
+  else if (act === 'prev') call('media_player', 'media_previous_track', {}, pid);
+}
+
+function renderAll() {
+  renderDock(); renderRing(); applyMode();
+  renderAlarmSheet(); renderMusicSheet();
+}
+
+/* ---------- Bedienung ---------- */
+function openSheet(id) {
+  ['shAlarm', 'shMusic', 'settings'].forEach(function (s) { $(s).classList.toggle('open', s === id); });
+  if (id === 'shAlarm') renderAlarmSheet();
+  if (id === 'shMusic') renderMusicSheet();
+  if (id === 'settings') fillSettings();
+}
+function closeSheets() { openSheet(null); }
+window.onAndroidBack = closeSheets;
+
+$('btnAlarm').onclick = function () { openSheet('shAlarm'); };
+$('dkAlarm').onclick = function () { openSheet('shAlarm'); };
+$('btnMusic').onclick = function () { openSheet('shMusic'); };
+Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) { b.onclick = closeSheets; });
+
+$('alarmBody').addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (el && el.tagName !== 'INPUT') alarmAction(el);
+});
+$('alarmBody').addEventListener('input', function (e) {
+  var el = e.target; if (el.getAttribute('data-act') !== 'num') return;
+  $(el.getAttribute('data-lbl')).textContent = el.value + el.getAttribute('data-u');
+});
+$('alarmBody').addEventListener('change', function (e) {
+  var el = e.target; if (el.getAttribute('data-act') !== 'num') return;
+  call('input_number', 'set_value', {value: +el.value}, E[el.getAttribute('data-e')]);
+});
+$('musicBody').addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (el && el.tagName !== 'INPUT') musicAction(el);
+});
+$('musicBody').addEventListener('touchstart', function (e) { if (e.target.getAttribute('data-act') === 'vol') volDrag = true; }, {passive: true});
+$('musicBody').addEventListener('mousedown', function (e) { if (e.target.getAttribute('data-act') === 'vol') volDrag = true; });
+$('musicBody').addEventListener('change', function (e) {
+  var el = e.target; if (el.getAttribute('data-act') !== 'vol') return;
+  volDrag = false;
+  call('media_player', 'volume_set', {volume_level: +el.value / 100}, currentPlayer());
+});
+
+$('btnSnooze').onclick = function () { call('script', 'turn_on', {}, E.scriptSnooze); };
+$('btnStop').onclick = function () { call('script', 'turn_on', {}, E.scriptStop); };
+$('snoozeinfo').onclick = function () { call('script', 'turn_on', {}, E.scriptStop); };
+
+// Nachts: Tippen zeigt die Ansicht 15 Sekunden gedimmt
+$('stage').addEventListener('click', function (e) {
+  if (document.body.classList.contains('night') && e.target.id !== 'tapzone') {
+    peekUntil = Date.now() + 15000; applyMode();
+    setTimeout(applyMode, 15100);
+  }
+}, true);
+
+// Einstellungen: 5x schnell oben links tippen
+var taps = [];
+$('tapzone').onclick = function () {
+  var t = Date.now(); taps = taps.filter(function (x) { return t - x < 2500; }); taps.push(t);
+  if (taps.length >= 5) { taps = []; openSheet('settings'); }
+};
+function fillSettings() {
+  $('cfgUrl').value = cfg.url; $('cfgToken').value = cfg.token;
+  $('cfgNightFrom').value = cfg.nightFrom; $('cfgNightTo').value = cfg.nightTo;
+  $('cfgDay').value = cfg.day; $('cfgNight').value = cfg.night;
+  $('lbDay').textContent = cfg.day + ' %'; $('lbNight').textContent = cfg.night + ' %';
+  $('cfgSunrise').classList.toggle('on', !!cfg.sunrise);
+  try { $('stVersion').textContent = 'AuraWecker ' + (window.Android ? window.Android.version() : '(Browser)'); } catch (e) {}
+}
+$('cfgDay').oninput = function () { $('lbDay').textContent = this.value + ' %'; setBrightness(this.value / 100); };
+$('cfgNight').oninput = function () { $('lbNight').textContent = this.value + ' %'; setBrightness(this.value / 100); };
+$('cfgSunrise').onclick = function () { this.classList.toggle('on'); };
+$('cfgSave').onclick = function () {
+  cfg.url = $('cfgUrl').value.trim(); cfg.token = $('cfgToken').value.trim();
+  cfg.nightFrom = $('cfgNightFrom').value || '22:00'; cfg.nightTo = $('cfgNightTo').value || '06:00';
+  cfg.day = +$('cfgDay').value; cfg.night = +$('cfgNight').value;
+  cfg.sunrise = $('cfgSunrise').classList.contains('on');
+  saveCfg(); lastBright = null; connect(); applyMode(); toast('Gespeichert');
+};
+$('cfgTestSunrise').onclick = function () {
+  closeSheets(); testSunriseUntil = Date.now() + 20000; applyMode();
+  var iv = setInterval(function () { applyMode(); if (Date.now() > testSunriseUntil) { clearInterval(iv); testSunriseUntil = 0; applyMode(); } }, 1000);
+};
+$('cfgReload').onclick = function () { if (window.Android && window.Android.reload) window.Android.reload(); else location.reload(); };
+
+/* ---------- Start ---------- */
+// Die Bühne darf nie verrutschen (z. B. wenn die Tastatur aufgeht)
+$('stage').addEventListener('scroll', function () { this.scrollTop = 0; this.scrollLeft = 0; });
+loadCfg();
+renderClock(); renderDock(); applyMode();
+setInterval(function () { renderClock(); renderDock(); applyMode(); }, 1000 * 15);
+// Sekundengenauer Minutenwechsel
+(function tick() { var n = new Date(); setTimeout(function () { renderClock(); renderDock(); applyMode(); tick(); }, (60 - n.getSeconds()) * 1000 - n.getMilliseconds() + 30); })();
+if (!cfg.url || !cfg.token) openSheet('settings');
+connect();
+</script>
+</body>
+</html>

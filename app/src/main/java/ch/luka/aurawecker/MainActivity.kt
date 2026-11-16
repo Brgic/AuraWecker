@@ -1,0 +1,113 @@
+package ch.luka.aurawecker
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/**
+ * Vollbild-Hülle: zeigt die Oberfläche aus assets/index.html.
+ * Die ganze Logik (Uhr, Wecker, Musik, Home-Assistant-Verbindung) liegt im HTML/JS,
+ * hier wird nur der Bildschirm wach gehalten und die Helligkeit gesteuert.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var web: WebView
+    private val main = Handler(Looper.getMainLooper())
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.decorView.setBackgroundColor(Color.BLACK)
+
+        web = WebView(this)
+        web.setBackgroundColor(Color.BLACK)
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true            // Einstellungen (URL, Token) bleiben im localStorage
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = false
+            displayZoomControls = false
+        }
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.webViewClient = WebViewClient()
+        web.webChromeClient = WebChromeClient()
+        web.addJavascriptInterface(Bridge(), "Android")
+        setContentView(web)
+        hideSystemUi()
+
+        web.loadUrl("file:///android_asset/index.html")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemUi()
+        web.onResume()
+    }
+
+    override fun onPause() {
+        web.onPause()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemUi()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        // Zurück-Taste schliesst nur offene Ansichten in der App, beendet sie aber nicht
+        web.evaluateJavascript("window.onAndroidBack && window.onAndroidBack()", null)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hideSystemUi() {
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+    }
+
+    /** Wird aus JavaScript als window.Android aufgerufen. */
+    inner class Bridge {
+        /** Helligkeit 0.0–1.0 für dieses Fenster; negativ = Systemwert. */
+        @JavascriptInterface
+        fun setBrightness(value: Float) {
+            main.post {
+                val lp = window.attributes
+                lp.screenBrightness = if (value < 0f) {
+                    WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                } else {
+                    value.coerceIn(0.01f, 1f)
+                }
+                window.attributes = lp
+            }
+        }
+
+        @JavascriptInterface
+        fun version(): String = "1.0 (Android ${Build.VERSION.RELEASE})"
+
+        @JavascriptInterface
+        fun reload() {
+            main.post { web.reload() }
+        }
+    }
+}
