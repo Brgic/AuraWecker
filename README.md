@@ -9,10 +9,12 @@ Die App steuert die bestehenden Wecker in Home Assistant (Helfer `wecker_*`, Skr
 - Leiste unten: Aussentemperatur + Wetter, nächster Wecker (mit "in X Std")
 - **Wecker**: beide Wecker ein/aus, Zeit mit +/−, Tage, Raum, Musik, Lautstärke, Schlummerzeit, Test
 - **Musik**: Lautsprecher wählen, Cover, Titel, Play/Pause, vor/zurück, Lautstärke
+- **Licht**: Schlafzimmerlichter ein/aus, Helligkeit, Farbtemperatur, Szenen Gemütlich/Lesen/Nachtlicht, Alle aus
 - **Klingeln**: Vollbild mit "Schlummern" und "Aus", sobald `input_boolean.wecker_klingelt` an ist
 - **Nachtmodus**: schwarz mit Amber-Schrift, stark gedimmt, Pixel-Verschiebung gegen Einbrennen;
   Tippen zeigt die normale Ansicht 15 Sekunden gedimmt
-- **Sonnenaufgang**: 10 Minuten vor dem nächsten Wecker wird der Bildschirm langsam warm und hell
+- **Sonnenaufgang**: 10 Minuten vor dem nächsten Wecker wird der Bildschirm langsam warm und hell;
+  auf Wunsch blenden auch die Schlafzimmerlichter von 1 % auf 80 % / 3000 K auf (nur wenn sie aus sind)
 - Startet nach dem Neustart des Panels automatisch, kann als Startbildschirm gewählt werden
 
 ## APK bauen (GitHub Actions)

@@ -40,6 +40,7 @@ body.evening .aura{background:radial-gradient(closest-side at 30% 35%,rgba(255,1
 .dbtn{width:12vmin;height:12vmin;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#f2f2f4;display:flex;align-items:center;justify-content:center;margin-left:2vmin;flex:none}
 .dbtn svg{width:6vmin;height:6vmin}
 .dbtn:active{background:rgba(255,180,84,.25)}
+.dbtn.lit{background:rgba(255,180,84,.22);color:var(--acc)}
 #conn{position:absolute;top:3vmin;right:3.5vmin;font-size:3vmin;color:#ff6b6b;display:none;align-items:center}
 #conn i{width:2vmin;height:2vmin;border-radius:50%;background:#ff6b6b;display:inline-block;margin-right:1.4vmin}
 
@@ -110,6 +111,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
 .vrow svg{width:6vmin;height:6vmin;color:var(--mut);flex:none;margin-right:3vmin}
 .hint{color:var(--dim);text-align:center;padding:8vmin 2vmin;font-size:4vmin}
 
+/* Licht */
+.lname{font-size:4.6vmin}
+.lsub{font-size:3.2vmin;color:var(--mut);margin-top:.6vmin}
+.lrow{display:flex;align-items:center;margin-top:2.4vmin}
+.lrow svg{width:6vmin;height:6vmin;color:var(--mut);flex:none;margin-right:3vmin}
+.ktrack::-webkit-slider-runnable-track{background:linear-gradient(90deg,#ff9a3c,#ffd9a8,#e8f0ff)!important}
+.scenes{display:flex;margin:0 -1vmin 3vmin}
+.scenes button{flex:1;border:0;border-radius:4vmin;padding:3.6vmin 1vmin;margin:0 1vmin;background:var(--card);color:#f2f2f4;font-size:3.8vmin}
+.scenes button:active{background:rgba(255,180,84,.3)}
+
 /* Klingeln */
 #ring{position:absolute;top:0;left:0;right:0;bottom:0;z-index:20;background:radial-gradient(ellipse at 50% 120%,rgba(255,140,60,.45),rgba(10,10,12,0) 65%),#0a0a0c;display:none;flex-direction:column;align-items:center;justify-content:center;padding:6vmin}
 #ring.show{display:flex}
@@ -159,6 +170,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
       <div style="min-width:0"><div class="t1" id="alTime">Aus</div><div class="t2" id="alText">Kein Wecker</div></div>
     </div>
     <button class="dbtn" id="btnAlarm" aria-label="Wecker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.6M4 5l3-2.5M20 5l-3-2.5"/></svg></button>
+    <button class="dbtn" id="btnLight" aria-label="Licht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
     <button class="dbtn" id="btnMusic" aria-label="Musik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
   </div>
 
@@ -172,6 +184,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
   <div class="sheet" id="shMusic">
     <div class="sh-head"><h2>Musik</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="sh-body" id="musicBody"></div>
+  </div>
+
+  <!-- Licht -->
+  <div class="sheet" id="shLight">
+    <div class="sh-head"><h2>Licht</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-body" id="lightBody"></div>
   </div>
 
   <!-- Klingeln -->
@@ -195,7 +213,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
       </div>
       <div class="fld"><label>Helligkeit Tag <b id="lbDay" style="float:right;color:var(--acc);font-weight:400"></b></label><input type="range" id="cfgDay" min="10" max="100" step="5"></div>
       <div class="fld"><label>Helligkeit Nacht <b id="lbNight" style="float:right;color:var(--acc);font-weight:400"></b></label><input type="range" id="cfgNight" min="1" max="30" step="1"></div>
-      <div class="card row" style="margin-bottom:4vmin"><div>Sonnenaufgang 10 Min. vor dem Wecker</div><div class="sw" id="cfgSunrise"></div></div>
+      <div class="card row"><div>Sonnenaufgang 10 Min. vor dem Wecker</div><div class="sw" id="cfgSunrise"></div></div>
+      <div class="card row" style="margin-bottom:4vmin"><div>Schlafzimmerlicht beim Sonnenaufgang mit aufhellen</div><div class="sw" id="cfgSunLight"></div></div>
       <button class="big acc" id="cfgSave">Speichern &amp; verbinden</button>
       <div class="gap"></div>
       <button class="big" id="cfgTestSunrise">Sonnenaufgang testen (20 s)</button>
@@ -226,6 +245,12 @@ var E = {
   scriptSnooze: 'script.wecker_schlummern',
   weather: 'weather.weather_at_4813',
   outTemp: 'sensor.temperature_at_4813',
+  lights: [
+    {name: 'Bett LED', id: 'light.eg_schlafzimmer_led_bett'},
+    {name: 'Symfonisk', id: 'light.eg_schlafzimmer_symfonisk'}
+  ],
+  // Licht-Sonnenaufgang: Endwert, wenn der Wecker klingelt
+  sunLightEnd: {brightness_pct: 80, color_temp_kelvin: 3000},
   players: [
     {name: 'Schlafzimmer', id: 'media_player.schlafzimmer_2'},
     {name: 'Wohnzimmer', id: 'media_player.wohnzimmer_2'},
@@ -262,7 +287,7 @@ var SVG = {
 
 /* ---------- Einstellungen ---------- */
 var CFG_KEY = 'aurawecker.cfg';
-var cfg = {url: '', token: '', nightFrom: '22:00', nightTo: '06:00', day: 80, night: 4, sunrise: true};
+var cfg = {url: '', token: '', nightFrom: '22:00', nightTo: '06:00', day: 80, night: 4, sunrise: true, sunLight: true};
 function loadCfg() {
   try { var c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); for (var k in c) cfg[k] = c[k]; } catch (e) {}
 }
@@ -286,6 +311,7 @@ function watchList() {
   var l = [E.ringing, E.snoozeTimer, E.room, E.music, E.volume, E.snoozeMin, E.speakerDefault, E.weather, E.outTemp];
   E.alarms.forEach(function (a) { l.push(a.on, a.time, a.days); });
   E.players.forEach(function (p) { l.push(p.id); });
+  E.lights.forEach(function (x) { l.push(x.id); });
   return l;
 }
 function baseUrl() { return String(cfg.url || '').trim().replace(/\/+$/, ''); }
@@ -396,6 +422,7 @@ function applyMode() {
   document.body.classList.toggle('morning', h >= 5 && h < 11);
   document.body.classList.toggle('evening', h >= 17 || h < 5);
   $('sunrise').style.opacity = sr > 0 ? Math.min(1, .15 + sr * .85) : 0;
+  if (!ringing && sr > 0 && testSunriseUntil <= now.getTime()) startSunLight(now);
   var b;
   if (ringing) b = 1;
   else if (sr > 0) b = cfg.night / 100 + (1 - cfg.night / 100) * sr;
@@ -404,6 +431,30 @@ function applyMode() {
   else b = cfg.day / 100;
   b = Math.round(b * 100) / 100;
   if (b !== lastBright) { lastBright = b; setBrightness(b); }
+}
+
+/* Licht-Sonnenaufgang: einmal pro Wecker starten, HA blendet mit transition langsam auf */
+var sunLightFor = lsGet('aurawecker.sunlight', '');
+function lightIds() { return E.lights.map(function (x) { return x.id; }); }
+function fadeLights(seconds) {
+  var ids = lightIds();
+  call('light', 'turn_on', {brightness_pct: 1, color_temp_kelvin: 2000}, ids);
+  setTimeout(function () {
+    var d = {transition: Math.max(1, Math.round(seconds))};
+    for (var k in E.sunLightEnd) d[k] = E.sunLightEnd[k];
+    call('light', 'turn_on', d, ids);
+  }, 1500);
+}
+function startSunLight(now) {
+  if (!cfg.sunLight || !connected) return;
+  var n = nextAlarm(); if (!n) return;
+  var key = String(n.date.getTime());
+  if (sunLightFor === key) return;
+  // Nicht übersteuern, wenn schon ein Licht brennt
+  var anyOn = E.lights.some(function (x) { return st(x.id) === 'on'; });
+  sunLightFor = key; lsSet('aurawecker.sunlight', key);
+  if (anyOn) return;
+  fadeLights((n.date - now) / 1000 - 2);
 }
 
 /* ---------- Anzeige ---------- */
@@ -535,14 +586,55 @@ function musicAction(el) {
   else if (act === 'prev') call('media_player', 'media_previous_track', {}, pid);
 }
 
+/* Licht-Ansicht */
+var lightDrag = false;
+var SVGL = {
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg>',
+  temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>'
+};
+var SCENES = {
+  warm: {brightness_pct: 30, color_temp_kelvin: 2200},
+  read: {brightness_pct: 85, color_temp_kelvin: 3200},
+  night: {brightness_pct: 2, color_temp_kelvin: 2000}
+};
+function renderLightBtn() {
+  $('btnLight').classList.toggle('lit', E.lights.some(function (x) { return st(x.id) === 'on'; }));
+}
+function renderLightSheet() {
+  if (!$('shLight').classList.contains('open') || lightDrag) return;
+  var h = '<div class="scenes"><button data-act="scene" data-v="warm">Gemütlich</button><button data-act="scene" data-v="read">Lesen</button><button data-act="scene" data-v="night">Nachtlicht</button></div>';
+  E.lights.forEach(function (x, i) {
+    var s = st(x.id), on = s === 'on', na = !s || s === 'unavailable';
+    var br = on ? Math.round((at(x.id, 'brightness') || 0) / 2.55) : 0;
+    var mn = at(x.id, 'min_color_temp_kelvin') || 2000, mx = at(x.id, 'max_color_temp_kelvin') || 6500;
+    var k = at(x.id, 'color_temp_kelvin') || 2700;
+    h += '<div class="card' + (on ? '' : ' off') + '">' +
+      '<div class="row"><div><div class="lname">' + esc(x.name) + '</div><div class="lsub">' + (na ? 'Nicht erreichbar' : (on ? br + ' % · ' + k + ' K' : 'Aus')) + '</div></div>' +
+      (na ? '' : '<div class="sw' + (on ? ' on' : '') + '" data-act="ltoggle" data-i="' + i + '"></div>') + '</div>' +
+      (na ? '' :
+      '<div class="lrow">' + SVGL.sun + '<input type="range" min="1" max="100" step="1" value="' + (on ? Math.max(1, br) : 50) + '" data-act="lbr" data-i="' + i + '"></div>' +
+      '<div class="lrow">' + SVGL.temp + '<input class="ktrack" type="range" min="' + mn + '" max="' + mx + '" step="100" value="' + k + '" data-act="lk" data-i="' + i + '"></div>') +
+    '</div>';
+  });
+  h += '<button class="big" data-act="alloff">Alle aus</button>';
+  $('lightBody').innerHTML = h;
+}
+function lightAction(el) {
+  var act = el.getAttribute('data-act'), i = +el.getAttribute('data-i');
+  if (act === 'ltoggle') call('light', 'toggle', {}, E.lights[i].id);
+  else if (act === 'alloff') call('light', 'turn_off', {}, lightIds());
+  else if (act === 'scene') call('light', 'turn_on', SCENES[el.getAttribute('data-v')], lightIds());
+}
+
 function renderAll() {
-  renderDock(); renderRing(); applyMode();
-  renderAlarmSheet(); renderMusicSheet();
+  renderDock(); renderRing(); applyMode(); renderLightBtn();
+  renderAlarmSheet(); renderMusicSheet(); renderLightSheet();
 }
 
 /* ---------- Bedienung ---------- */
 function openSheet(id) {
-  ['shAlarm', 'shMusic', 'settings'].forEach(function (s) { $(s).classList.toggle('open', s === id); });
+  ['shAlarm', 'shMusic', 'shLight', 'settings'].forEach(function (s) { $(s).classList.toggle('open', s === id); });
+  if (id === 'shLight') renderLightSheet();
   if (id === 'shAlarm') renderAlarmSheet();
   if (id === 'shMusic') renderMusicSheet();
   if (id === 'settings') fillSettings();
@@ -553,6 +645,20 @@ window.onAndroidBack = closeSheets;
 $('btnAlarm').onclick = function () { openSheet('shAlarm'); };
 $('dkAlarm').onclick = function () { openSheet('shAlarm'); };
 $('btnMusic').onclick = function () { openSheet('shMusic'); };
+$('btnLight').onclick = function () { openSheet('shLight'); };
+$('lightBody').addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (el && el.tagName !== 'INPUT') lightAction(el);
+});
+function lightDragStart(e) { var a = e.target.getAttribute && e.target.getAttribute('data-act'); if (a === 'lbr' || a === 'lk') lightDrag = true; }
+$('lightBody').addEventListener('touchstart', lightDragStart, {passive: true});
+$('lightBody').addEventListener('mousedown', lightDragStart);
+$('lightBody').addEventListener('change', function (e) {
+  var el = e.target, act = el.getAttribute('data-act'), id = E.lights[+el.getAttribute('data-i')].id;
+  lightDrag = false;
+  if (act === 'lbr') call('light', 'turn_on', {brightness_pct: +el.value}, id);
+  else if (act === 'lk') call('light', 'turn_on', {color_temp_kelvin: +el.value}, id);
+});
 Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) { b.onclick = closeSheets; });
 
 $('alarmBody').addEventListener('click', function (e) {
@@ -603,20 +709,24 @@ function fillSettings() {
   $('cfgDay').value = cfg.day; $('cfgNight').value = cfg.night;
   $('lbDay').textContent = cfg.day + ' %'; $('lbNight').textContent = cfg.night + ' %';
   $('cfgSunrise').classList.toggle('on', !!cfg.sunrise);
+  $('cfgSunLight').classList.toggle('on', !!cfg.sunLight);
   try { $('stVersion').textContent = 'AuraWecker ' + (window.Android ? window.Android.version() : '(Browser)'); } catch (e) {}
 }
 $('cfgDay').oninput = function () { $('lbDay').textContent = this.value + ' %'; setBrightness(this.value / 100); };
 $('cfgNight').oninput = function () { $('lbNight').textContent = this.value + ' %'; setBrightness(this.value / 100); };
 $('cfgSunrise').onclick = function () { this.classList.toggle('on'); };
+$('cfgSunLight').onclick = function () { this.classList.toggle('on'); };
 $('cfgSave').onclick = function () {
   cfg.url = $('cfgUrl').value.trim(); cfg.token = $('cfgToken').value.trim();
   cfg.nightFrom = $('cfgNightFrom').value || '22:00'; cfg.nightTo = $('cfgNightTo').value || '06:00';
   cfg.day = +$('cfgDay').value; cfg.night = +$('cfgNight').value;
   cfg.sunrise = $('cfgSunrise').classList.contains('on');
+  cfg.sunLight = $('cfgSunLight').classList.contains('on');
   saveCfg(); lastBright = null; connect(); applyMode(); toast('Gespeichert');
 };
 $('cfgTestSunrise').onclick = function () {
   closeSheets(); testSunriseUntil = Date.now() + 20000; applyMode();
+  if ($('cfgSunLight').classList.contains('on')) fadeLights(18);
   var iv = setInterval(function () { applyMode(); if (Date.now() > testSunriseUntil) { clearInterval(iv); testSunriseUntil = 0; applyMode(); } }, 1000);
 };
 $('cfgReload').onclick = function () { if (window.Android && window.Android.reload) window.Android.reload(); else location.reload(); };
