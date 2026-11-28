@@ -586,7 +586,19 @@ function alarmAction(el) {
 }
 
 /* Musik-Ansicht */
+var ALL = '__alle__';
+function allMode() { return lsGet('aurawecker.player', '') === ALL && PL.length > 1; }
+// Führender Lautsprecher der Gruppe: der, der gerade spielt, sonst der erste
+function leaderId() {
+  var p = PL.filter(function (x) { return st(x.id) === 'playing'; })[0] || PL[0];
+  return p ? p.id : '';
+}
+function groupedCount(lead) {
+  var g = at(lead, 'group_members') || [];
+  return PL.filter(function (x) { return g.indexOf(x.id) >= 0; }).length;
+}
 function currentPlayer() {
+  if (allMode()) return leaderId();
   var saved = lsGet('aurawecker.player', '');
   if (saved && PL.some(function (x) { return x.id === saved; })) return saved;
   var d = st(E.speakerDefault);
@@ -596,9 +608,16 @@ var volDrag = false;
 function renderMusicSheet() {
   if (!$('shMusic').classList.contains('open') || volDrag) return;
   var pid = currentPlayer(), p = S[pid];
+  var all = allMode();
   var h = '<div class="chips" style="margin:0 -.8vmin 3vmin;justify-content:center">' + PL.map(function (x) {
-    return '<button class="chip' + (x.id === pid ? ' sel' : '') + '" data-act="player" data-v="' + x.id + '">' + esc(x.name) + '</button>';
-  }).join('') + '</div>';
+    return '<button class="chip' + (!all && x.id === pid ? ' sel' : '') + '" data-act="player" data-v="' + x.id + '">' + esc(x.name) + '</button>';
+  }).join('') + (PL.length > 1 ? '<button class="chip' + (all ? ' sel' : '') + '" data-act="all">Alle</button>' : '') + '</div>';
+  if (all) {
+    var n = groupedCount(pid);
+    h += '<div class="lsub" style="text-align:center;margin:-1vmin 0 2vmin">' +
+      (n >= PL.length ? 'Alle ' + PL.length + ' Lautsprecher verbunden' : n + ' von ' + PL.length + ' verbunden') +
+      ' · <span data-act="split" style="color:var(--acc)">Trennen</span></div>';
+  }
   if (!p || p.state === 'unavailable') {
     h += '<div class="hint">Lautsprecher nicht erreichbar</div>';
   } else {
@@ -606,6 +625,10 @@ function renderMusicSheet() {
     if (pic && pic.charAt(0) === '/') pic = baseUrl() + pic;
     var playing = p.state === 'playing';
     var vol = Math.round((a.volume_level || 0) * 100);
+    if (all) {
+      var vs = PL.map(function (x) { return at(x.id, 'volume_level'); }).filter(function (v) { return typeof v === 'number'; });
+      if (vs.length) vol = Math.round(vs.reduce(function (s2, v) { return s2 + v; }, 0) / vs.length * 100);
+    }
     h += '<div class="pl"><div class="art" style="' + (pic ? 'background-image:url(\'' + esc(pic) + '\')' : '') + '">' + (pic ? '' : SVG.note) + '</div>' +
       '<div class="mt">' + esc(a.media_title || (playing ? '' : 'Nichts läuft')) + '</div>' +
       '<div class="ma">' + esc(a.media_artist || '') + '</div>' +
@@ -617,6 +640,15 @@ function renderMusicSheet() {
 function musicAction(el) {
   var act = el.getAttribute('data-act'), pid = currentPlayer();
   if (act === 'player') { lsSet('aurawecker.player', el.getAttribute('data-v')); renderMusicSheet(); }
+  else if (act === 'all') {
+    lsSet('aurawecker.player', ALL);
+    var others = PL.map(function (x) { return x.id; }).filter(function (id) { return id !== pid; });
+    call('media_player', 'join', {group_members: others}, pid);
+    toast('Alle Lautsprecher werden verbunden'); renderMusicSheet();
+  } else if (act === 'split') {
+    call('media_player', 'unjoin', {}, PL.map(function (x) { return x.id; }).filter(function (id) { return id !== pid; }));
+    lsSet('aurawecker.player', pid); toast('Lautsprecher getrennt'); renderMusicSheet();
+  }
   else if (act === 'pp') call('media_player', 'media_play_pause', {}, pid);
   else if (act === 'next') call('media_player', 'media_next_track', {}, pid);
   else if (act === 'prev') call('media_player', 'media_previous_track', {}, pid);
@@ -725,7 +757,7 @@ $('musicBody').addEventListener('mousedown', function (e) { if (e.target.getAttr
 $('musicBody').addEventListener('change', function (e) {
   var el = e.target; if (el.getAttribute('data-act') !== 'vol') return;
   volDrag = false;
-  call('media_player', 'volume_set', {volume_level: +el.value / 100}, currentPlayer());
+  call('media_player', 'volume_set', {volume_level: +el.value / 100}, allMode() ? PL.map(function (x) { return x.id; }) : currentPlayer());
 });
 
 $('btnSnooze').onclick = function () { call('script', 'turn_on', {}, E.scriptSnooze); };
