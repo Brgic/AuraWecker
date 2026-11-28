@@ -11,15 +11,24 @@ android {
         applicationId = "ch.luka.aurawecker"
         minSdk = 26          // NSPanel Pro läuft mit Android 8.1 (API 27)
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
+    }
+
+    // Fester Schlüssel: nur so lässt sich die App per Update über die alte Version installieren
+    signingConfigs {
+        create("aura") {
+            storeFile = file("aurawecker-release.jks")
+            storePassword = "aurawecker"
+            keyAlias = "aurawecker"
+            keyPassword = "aurawecker"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Mit dem Debug-Schlüssel signiert, damit die APK direkt installierbar ist
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("aura")
         }
     }
 

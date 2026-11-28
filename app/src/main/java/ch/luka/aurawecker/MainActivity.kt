@@ -103,7 +103,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun version(): String = "1.0 (Android ${Build.VERSION.RELEASE})"
+        fun version(): String {
+            val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+            return "$v (Android ${Build.VERSION.RELEASE})"
+        }
 
         @JavascriptInterface
         fun reload() {

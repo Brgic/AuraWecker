@@ -220,6 +220,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
       <button class="big" id="cfgTestSunrise">Sonnenaufgang testen (20 s)</button>
       <div class="gap"></div>
       <button class="big" id="cfgReload">App neu laden</button>
+      <div class="gap"></div>
+      <button class="big" id="cfgUpdate">App aktualisieren</button>
       <div class="status" style="margin-top:4vmin" id="stVersion"></div>
     </div>
   </div>
@@ -763,6 +765,12 @@ $('cfgTestSunrise').onclick = function () {
   closeSheets(); testSunriseUntil = Date.now() + 20000; applyMode();
   if ($('cfgSunLight').classList.contains('on')) fadeLights(18);
   var iv = setInterval(function () { applyMode(); if (Date.now() > testSunriseUntil) { clearInterval(iv); testSunriseUntil = 0; applyMode(); } }, 1000);
+};
+$('cfgUpdate').onclick = function () {
+  if (!connected) { toast('Keine Verbindung zu Home Assistant'); return; }
+  if (!S['script.aurawecker_aktualisieren']) { toast('Skript „AuraWecker aktualisieren“ fehlt in Home Assistant'); return; }
+  call('script', 'turn_on', {}, 'script.aurawecker_aktualisieren');
+  toast('Update wird geladen – die App startet gleich neu');
 };
 $('cfgReload').onclick = function () { if (window.Android && window.Android.reload) window.Android.reload(); else location.reload(); };
 
