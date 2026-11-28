@@ -89,6 +89,12 @@ body.peek #stage{filter:sepia(.6) brightness(.55)}
 .chips{display:flex;flex-wrap:wrap;margin:2.6vmin -.8vmin 0}
 .chip{border:0;font-size:3.6vmin;padding:2vmin 3.4vmin;border-radius:99px;background:rgba(255,255,255,.07);color:var(--mut);margin:.8vmin}
 .chip.sel{background:#f2f2f4;color:#0a0a0c;font-weight:600}
+.dchips{display:flex;justify-content:space-between;margin-top:2.6vmin}
+.dchip{border:0;width:10.4vmin;height:10.4vmin;border-radius:50%;font-size:3.6vmin;background:rgba(255,255,255,.07);color:var(--mut)}
+.dchip.sel{background:var(--acc);color:#0a0a0c;font-weight:600}
+.presets{display:flex;margin-top:2vmin}
+.presets button{border:0;background:none;color:var(--dim);font-size:3.2vmin;padding:1.4vmin 2.4vmin 1.4vmin 0}
+.presets button:active{color:var(--acc)}
 
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:9vmin;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:1.6vmin;border-radius:1vmin;background:#2a2a30}
@@ -232,8 +238,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
 /* ---------- Zuordnung zu Home Assistant (bei Bedarf anpassen) ---------- */
 var E = {
   alarms: [
-    {name: 'Wecker 1', on: 'input_boolean.wecker_1_aktiv', time: 'input_datetime.wecker_1_zeit', days: 'input_select.wecker_1_tage'},
-    {name: 'Wecker 2', on: 'input_boolean.wecker_2_aktiv', time: 'input_datetime.wecker_2_zeit', days: 'input_select.wecker_2_tage'}
+    // Bis zu 4 Wecker; angezeigt werden nur die, die es in HA gibt.
+    // wd = Wochentage einzeln (input_text, z. B. "mon,tue"), sonst days = alte Auswahl (input_select)
+    {name: 'Wecker 1', on: 'input_boolean.wecker_1_aktiv', time: 'input_datetime.wecker_1_zeit', days: 'input_select.wecker_1_tage', wd: 'input_text.wecker_1_wochentage'},
+    {name: 'Wecker 2', on: 'input_boolean.wecker_2_aktiv', time: 'input_datetime.wecker_2_zeit', days: 'input_select.wecker_2_tage', wd: 'input_text.wecker_2_wochentage'},
+    {name: 'Wecker 3', on: 'input_boolean.wecker_3_aktiv', time: 'input_datetime.wecker_3_zeit', days: 'input_select.wecker_3_tage', wd: 'input_text.wecker_3_wochentage'},
+    {name: 'Wecker 4', on: 'input_boolean.wecker_4_aktiv', time: 'input_datetime.wecker_4_zeit', days: 'input_select.wecker_4_tage', wd: 'input_text.wecker_4_wochentage'}
   ],
   ringing: 'input_boolean.wecker_klingelt',
   snoozeTimer: 'timer.wecker_schlummer',
@@ -264,6 +274,36 @@ var E = {
   ]
 };
 var DAYS = ['Werktage', 'Wochenende', 'Täglich', 'Einmalig'];
+// Wochentage: Schlüssel wie in HA (JS getDay: 0 = Sonntag), Anzeige ab Montag
+var WDK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+var WDORDER = [1, 2, 3, 4, 5, 6, 0];
+var PRESETS = [{n: 'Werktage', d: [1, 2, 3, 4, 5]}, {n: 'Wochenende', d: [0, 6]}, {n: 'Täglich', d: [0, 1, 2, 3, 4, 5, 6]}, {n: 'Einmalig', d: []}];
+var pendingWd = {};  // alarm index -> [getDay-Indizes], bis HA den neuen Wert meldet
+function hasWd(a) { return !!S[a.wd]; }
+function visibleAlarms() {
+  var v = [];
+  E.alarms.forEach(function (a, i) { if (S[a.on] || (!connected && i < 2)) v.push(i); });
+  return v;
+}
+function wdSet(i) {
+  if (pendingWd[i]) return pendingWd[i].slice();
+  var raw = String(st(E.alarms[i].wd) || '').toLowerCase().replace(/\s/g, '');
+  var r = [];
+  raw.split(',').forEach(function (k) { var x = WDK.indexOf(k); if (x >= 0 && r.indexOf(x) < 0) r.push(x); });
+  return r;
+}
+function wdText(set) {
+  if (!set.length) return 'Einmalig';
+  var key = WDORDER.filter(function (d) { return set.indexOf(d) >= 0; }).join(',');
+  for (var k = 0; k < PRESETS.length; k++) if (PRESETS[k].d.length && WDORDER.filter(function (d) { return PRESETS[k].d.indexOf(d) >= 0; }).join(',') === key) return PRESETS[k].n;
+  return WDORDER.filter(function (d) { return set.indexOf(d) >= 0; }).map(function (d) { return WDS[d]; }).join(' ');
+}
+function sendWd(i, set) {
+  pendingWd[i] = set.slice();
+  var v = WDORDER.filter(function (d) { return set.indexOf(d) >= 0; }).map(function (d) { return WDK[d]; }).join(',');
+  call('input_text', 'set_value', {value: v}, E.alarms[i].wd);
+  setTimeout(function () { delete pendingWd[i]; renderAlarmSheet(); renderDock(); }, 4000);
+}
 var WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 var WDS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 var MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -344,7 +384,7 @@ function resolveEntities() {
 }
 function watchList() {
   var l = [E.ringing, E.snoozeTimer, E.room, E.music, E.volume, E.snoozeMin, E.speakerDefault, E.weather, E.outTemp];
-  E.alarms.forEach(function (a) { l.push(a.on, a.time, a.days); });
+  E.alarms.forEach(function (a) { l.push(a.on, a.time, a.days, a.wd); });
   PL.forEach(function (p) { l.push(p.id); });
   LT.forEach(function (x) { l.push(x.id); });
   return l;
@@ -410,15 +450,17 @@ function toast(t) {
 /* ---------- Nächster Wecker ---------- */
 function nextAlarm() {
   var now = new Date(), best = null;
-  E.alarms.forEach(function (a) {
+  E.alarms.forEach(function (a, i) {
     if (st(a.on) !== 'on') return;
     var t = st(a.time); if (!t) return;
     var mode = st(a.days) || 'Täglich', p = t.split(':');
+    var set = hasWd(a) ? wdSet(i) : null;
     for (var k = 0; k < 8; k++) {
       var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, +p[0], +p[1], 0);
       if (d <= now) continue;
       var w = d.getDay();
-      var ok = mode === 'Täglich' || mode === 'Einmalig' || (mode === 'Werktage' && w >= 1 && w <= 5) || (mode === 'Wochenende' && (w === 0 || w === 6));
+      var ok = set ? (!set.length || set.indexOf(w) >= 0) :
+        mode === 'Täglich' || mode === 'Einmalig' || (mode === 'Werktage' && w >= 1 && w <= 5) || (mode === 'Wochenende' && (w === 0 || w === 6));
       if (ok) { if (!best || d < best.date) best = {date: d, alarm: a}; break; }
     }
   });
@@ -540,16 +582,27 @@ function alarmTime(i) {
 function renderAlarmSheet() {
   if (!$('shAlarm').classList.contains('open')) return;
   var h = '';
-  E.alarms.forEach(function (a, i) {
-    var on = st(a.on) === 'on', t = alarmTime(i), mode = st(a.days);
+  visibleAlarms().forEach(function (i) {
+    var a = E.alarms[i];
+    var on = st(a.on) === 'on', t = alarmTime(i), mode = st(a.days), wd = hasWd(a), set = wd ? wdSet(i) : null;
+    var days;
+    if (wd) {
+      days = '<div class="dchips">' + WDORDER.map(function (d) {
+        return '<button class="dchip' + (set.indexOf(d) >= 0 ? ' sel' : '') + '" data-act="wd" data-i="' + i + '" data-v="' + d + '">' + WDS[d] + '</button>';
+      }).join('') + '</div><div class="presets">' + PRESETS.map(function (p, k) {
+        return '<button data-act="preset" data-i="' + i + '" data-v="' + k + '">' + p.n + '</button>';
+      }).join('') + '</div>';
+    } else {
+      days = '<div class="chips">' + DAYS.map(function (d) { return '<button class="chip' + (mode === d ? ' sel' : '') + '" data-act="days" data-i="' + i + '" data-v="' + d + '">' + d + '</button>'; }).join('') + '</div>';
+    }
     h += '<div class="card' + (on ? '' : ' off') + '">' +
-      '<div class="row"><div class="lbl" style="margin:0">' + esc(a.name) + '</div><div class="sw' + (on ? ' on' : '') + '" data-act="toggle" data-i="' + i + '"></div></div>' +
+      '<div class="row"><div class="lbl" style="margin:0">' + esc(a.name) + (wd ? ' <span style="color:var(--acc);letter-spacing:0;text-transform:none">· ' + esc(wdText(set)) + '</span>' : '') + '</div><div class="sw' + (on ? ' on' : '') + '" data-act="toggle" data-i="' + i + '"></div></div>' +
       '<div class="tset" style="margin-top:2vmin">' +
         '<div class="st"><button data-act="h+" data-i="' + i + '">+</button><button data-act="h-" data-i="' + i + '">−</button></div>' +
         '<div class="tnum"><span>' + pad(t.h) + '</span><span class="tcol">:</span><span>' + pad(t.m) + '</span></div>' +
         '<div class="st"><button data-act="m+" data-i="' + i + '">+</button><button data-act="m-" data-i="' + i + '">−</button></div>' +
       '</div>' +
-      '<div class="chips">' + DAYS.map(function (d) { return '<button class="chip' + (mode === d ? ' sel' : '') + '" data-act="days" data-i="' + i + '" data-v="' + d + '">' + d + '</button>'; }).join('') + '</div>' +
+      days +
     '</div>';
   });
   var rooms = at(E.room, 'options') || [], musics = at(E.music, 'options') || [];
@@ -568,6 +621,12 @@ function renderAlarmSheet() {
 function alarmAction(el) {
   var act = el.getAttribute('data-act'), i = +el.getAttribute('data-i'), a = E.alarms[i];
   if (act === 'toggle') { call('input_boolean', 'toggle', {}, a.on); }
+  else if (act === 'wd') {
+    var d = +el.getAttribute('data-v'), set = wdSet(i), x = set.indexOf(d);
+    if (x >= 0) set.splice(x, 1); else set.push(d);
+    sendWd(i, set); renderAlarmSheet(); renderDock();
+  }
+  else if (act === 'preset') { sendWd(i, PRESETS[+el.getAttribute('data-v')].d); renderAlarmSheet(); renderDock(); }
   else if (act === 'days') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, a.days); }
   else if (act === 'sel') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, E[el.getAttribute('data-e')]); }
   else if (act === 'test') { call('script', 'turn_on', {}, E.scriptStart); toast('Wecker wird getestet'); }
