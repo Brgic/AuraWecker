@@ -2,6 +2,9 @@ package ch.luka.aurawecker
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +57,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        silencePanel()
         hideSystemUi()
         web.onResume()
     }
@@ -66,6 +70,30 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemUi()
+    }
+
+    /**
+     * Macht alle Töne des Panels stumm (Wecker und Musik laufen über die Lautsprecher in HA).
+     * System-, Klingel- und Benachrichtigungston lassen sich nur mit der Berechtigung für
+     * „Nicht stören“ auf 0 setzen; das Update-Skript erteilt sie per ADB
+     * (cmd notification allow_dnd ch.luka.aurawecker).
+     */
+    private fun silencePanel() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val dnd = nm.isNotificationPolicyAccessGranted
+            val streams = mutableListOf(
+                AudioManager.STREAM_MUSIC, AudioManager.STREAM_ALARM, AudioManager.STREAM_DTMF
+            )
+            if (dnd) {
+                streams += listOf(AudioManager.STREAM_SYSTEM, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)
+                try { am.ringerMode = AudioManager.RINGER_MODE_SILENT } catch (e: Exception) {}
+            }
+            for (s in streams) {
+                try { am.setStreamVolume(s, 0, 0) } catch (e: Exception) {}
+            }
+        } catch (e: Exception) {}
     }
 
     @Suppress("DEPRECATION")
