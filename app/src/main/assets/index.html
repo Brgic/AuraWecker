@@ -245,6 +245,9 @@ var E = {
   scriptSnooze: 'script.wecker_schlummern',
   weather: 'weather.weather_at_4813',
   outTemp: 'sensor.temperature_at_4813',
+  // Lichter: in HA im Helfer input_text.wecker_lichter (Entity-IDs mit Komma) festlegen,
+  // sonst gelten diese Standardwerte (nur wenn es sie gibt)
+  lightsHelper: 'input_text.wecker_lichter',
   lights: [
     {name: 'Bett LED', id: 'light.eg_schlafzimmer_led_bett'},
     {name: 'Symfonisk', id: 'light.eg_schlafzimmer_symfonisk'}
@@ -307,11 +310,35 @@ function setBrightness(v) { try { if (window.Android && window.Android.setBright
 /* ---------- Home-Assistant-Verbindung (WebSocket) ---------- */
 var S = {};               // entity_id -> {state, attributes}
 var ws = null, msgId = 1, connected = false, retry = 0, retryTimer = null;
+/* Entitäten passend zum verbundenen Home Assistant ermitteln */
+var PL = E.players.slice(), LT = E.lights.slice(), WE = E.weather, OT = E.outTemp;
+function fname(id) { var n = at(id, 'friendly_name'); return n ? String(n) : id.split('.')[1]; }
+function resolveEntities() {
+  WE = S[E.weather] ? E.weather : (Object.keys(S).filter(function (k) { return k.indexOf('weather.') === 0; }).sort()[0] || E.weather);
+  OT = S[E.outTemp] ? E.outTemp : null;
+  var pl = E.players.filter(function (x) { return S[x.id]; });
+  if (!pl.length) {
+    var seen = {};
+    pl = Object.keys(S).filter(function (k) {
+      return k.indexOf('media_player.') === 0 && at(k, 'mass_player_type') !== undefined;
+    }).sort().map(function (k) {
+      var n = fname(k); seen[n] = (seen[n] || 0) + 1;
+      return {name: seen[n] > 1 ? n + ' ' + seen[n] : n, id: k};
+    });
+  }
+  if (pl.length) PL = pl;
+  var lt = [], raw = st(E.lightsHelper);
+  if (raw && raw !== 'unknown' && raw !== 'unavailable') {
+    String(raw).split(/[,;\s]+/).forEach(function (id) { if (id.indexOf('light.') === 0 && S[id]) lt.push({name: fname(id), id: id}); });
+  }
+  if (!lt.length) lt = E.lights.filter(function (x) { return S[x.id]; });
+  LT = lt;
+}
 function watchList() {
   var l = [E.ringing, E.snoozeTimer, E.room, E.music, E.volume, E.snoozeMin, E.speakerDefault, E.weather, E.outTemp];
   E.alarms.forEach(function (a) { l.push(a.on, a.time, a.days); });
-  E.players.forEach(function (p) { l.push(p.id); });
-  E.lights.forEach(function (x) { l.push(x.id); });
+  PL.forEach(function (p) { l.push(p.id); });
+  LT.forEach(function (x) { l.push(x.id); });
   return l;
 }
 function baseUrl() { return String(cfg.url || '').trim().replace(/\/+$/, ''); }
@@ -329,7 +356,7 @@ function connect() {
     else if (m.type === 'auth_invalid') { setConn(false, 'Token ungültig'); try { ws.onclose = null; ws.close(); } catch (e) {} }
     else if (m.type === 'auth_ok') {
       retry = 0; setConn(true, 'Verbunden mit Home Assistant ' + (m.ha_version || ''));
-      ws.send(JSON.stringify({id: msgId++, type: 'subscribe_entities', entity_ids: watchList()}));
+      ws.send(JSON.stringify({id: msgId++, type: 'subscribe_entities'}));
     } else if (m.type === 'event' && m.event && (m.event.a || m.event.c || m.event.r)) applyDiff(m.event);
     else if (m.type === 'result' && m.success === false && m.error) toast('Fehler: ' + m.error.message);
   };
@@ -352,7 +379,7 @@ function applyDiff(ev) {
     if (d['-'] && d['-'].a) d['-'].a.forEach(function (k) { delete S[id].attributes[k]; });
   }
   if (ev.r) ev.r.forEach(function (rid) { delete S[rid]; });
-  renderAll();
+  scheduleRender();
 }
 function call(domain, service, data, entity) {
   if (!ws || !connected) { toast('Keine Verbindung zu Home Assistant'); return; }
@@ -435,9 +462,10 @@ function applyMode() {
 
 /* Licht-Sonnenaufgang: einmal pro Wecker starten, HA blendet mit transition langsam auf */
 var sunLightFor = lsGet('aurawecker.sunlight', '');
-function lightIds() { return E.lights.map(function (x) { return x.id; }); }
+function lightIds() { return LT.map(function (x) { return x.id; }); }
 function fadeLights(seconds) {
   var ids = lightIds();
+  if (!ids.length) return;
   call('light', 'turn_on', {brightness_pct: 1, color_temp_kelvin: 2000}, ids);
   setTimeout(function () {
     var d = {transition: Math.max(1, Math.round(seconds))};
@@ -451,7 +479,7 @@ function startSunLight(now) {
   var key = String(n.date.getTime());
   if (sunLightFor === key) return;
   // Nicht übersteuern, wenn schon ein Licht brennt
-  var anyOn = E.lights.some(function (x) { return st(x.id) === 'on'; });
+  var anyOn = LT.some(function (x) { return st(x.id) === 'on'; });
   sunLightFor = key; lsSet('aurawecker.sunlight', key);
   if (anyOn) return;
   fadeLights((n.date - now) / 1000 - 2);
@@ -470,8 +498,8 @@ function renderClock() {
   $('home').style.transform = 'translate(' + shift.x + 'px,' + shift.y + 'px)';
 }
 function renderDock() {
-  var t = st(E.outTemp), w = st(E.weather);
-  if (t === null || t === undefined) t = at(E.weather, 'temperature');
+  var t = OT ? st(OT) : null, w = st(WE);
+  if (t === null || t === undefined || t === 'unavailable' || t === 'unknown') t = at(WE, 'temperature');
   $('wxTemp').textContent = t !== null && t !== undefined && t !== 'unavailable' ? Math.round(+t) + '°' : '–';
   $('wxText').textContent = WX[w] || 'Aussen';
   var ic = 'cloud';
@@ -552,15 +580,15 @@ function alarmAction(el) {
 /* Musik-Ansicht */
 function currentPlayer() {
   var saved = lsGet('aurawecker.player', '');
-  if (saved) return saved;
+  if (saved && PL.some(function (x) { return x.id === saved; })) return saved;
   var d = st(E.speakerDefault);
-  return d && d.indexOf('media_player.') === 0 ? d : E.players[0].id;
+  return d && d.indexOf('media_player.') === 0 ? d : (PL[0] ? PL[0].id : '');
 }
 var volDrag = false;
 function renderMusicSheet() {
   if (!$('shMusic').classList.contains('open') || volDrag) return;
   var pid = currentPlayer(), p = S[pid];
-  var h = '<div class="chips" style="margin:0 -.8vmin 3vmin;justify-content:center">' + E.players.map(function (x) {
+  var h = '<div class="chips" style="margin:0 -.8vmin 3vmin;justify-content:center">' + PL.map(function (x) {
     return '<button class="chip' + (x.id === pid ? ' sel' : '') + '" data-act="player" data-v="' + x.id + '">' + esc(x.name) + '</button>';
   }).join('') + '</div>';
   if (!p || p.state === 'unavailable') {
@@ -598,12 +626,13 @@ var SCENES = {
   night: {brightness_pct: 2, color_temp_kelvin: 2000}
 };
 function renderLightBtn() {
-  $('btnLight').classList.toggle('lit', E.lights.some(function (x) { return st(x.id) === 'on'; }));
+  $('btnLight').classList.toggle('lit', LT.some(function (x) { return st(x.id) === 'on'; }));
 }
 function renderLightSheet() {
   if (!$('shLight').classList.contains('open') || lightDrag) return;
+  if (!LT.length) { $('lightBody').innerHTML = '<div class="hint">Keine Lichter festgelegt.<br><br>In Home Assistant im Helfer<br>„Wecker Lichter“ (input_text.wecker_lichter)<br>die Licht-IDs mit Komma eintragen.</div>'; return; }
   var h = '<div class="scenes"><button data-act="scene" data-v="warm">Gemütlich</button><button data-act="scene" data-v="read">Lesen</button><button data-act="scene" data-v="night">Nachtlicht</button></div>';
-  E.lights.forEach(function (x, i) {
+  LT.forEach(function (x, i) {
     var s = st(x.id), on = s === 'on', na = !s || s === 'unavailable';
     var br = on ? Math.round((at(x.id, 'brightness') || 0) / 2.55) : 0;
     var mn = at(x.id, 'min_color_temp_kelvin') || 2000, mx = at(x.id, 'max_color_temp_kelvin') || 6500;
@@ -620,12 +649,18 @@ function renderLightSheet() {
   $('lightBody').innerHTML = h;
 }
 function lightAction(el) {
+  if (!LT.length) return;
   var act = el.getAttribute('data-act'), i = +el.getAttribute('data-i');
-  if (act === 'ltoggle') call('light', 'toggle', {}, E.lights[i].id);
+  if (act === 'ltoggle') call('light', 'toggle', {}, LT[i].id);
   else if (act === 'alloff') call('light', 'turn_off', {}, lightIds());
   else if (act === 'scene') call('light', 'turn_on', SCENES[el.getAttribute('data-v')], lightIds());
 }
 
+var renderT = null;
+function scheduleRender() {
+  if (renderT) return;
+  renderT = setTimeout(function () { renderT = null; resolveEntities(); renderAll(); }, 150);
+}
 function renderAll() {
   renderDock(); renderRing(); applyMode(); renderLightBtn();
   renderAlarmSheet(); renderMusicSheet(); renderLightSheet();
@@ -654,7 +689,7 @@ function lightDragStart(e) { var a = e.target.getAttribute && e.target.getAttrib
 $('lightBody').addEventListener('touchstart', lightDragStart, {passive: true});
 $('lightBody').addEventListener('mousedown', lightDragStart);
 $('lightBody').addEventListener('change', function (e) {
-  var el = e.target, act = el.getAttribute('data-act'), id = E.lights[+el.getAttribute('data-i')].id;
+  var el = e.target, act = el.getAttribute('data-act'), id = LT[+el.getAttribute('data-i')].id;
   lightDrag = false;
   if (act === 'lbr') call('light', 'turn_on', {brightness_pct: +el.value}, id);
   else if (act === 'lk') call('light', 'turn_on', {color_temp_kelvin: +el.value}, id);

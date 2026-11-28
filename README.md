@@ -35,5 +35,11 @@ Beim ersten Start öffnen sich die Einstellungen (später: **5× schnell oben li
 - Nachtmodus-Zeiten, Helligkeit Tag/Nacht, Sonnenaufgang ein/aus
 
 ## Anpassen
-Alle Entitäten stehen oben in `app/src/main/assets/index.html` im Objekt `E`
-(Wetter, Aussentemperatur, Lautsprecher-Liste usw.).
+Die App läuft mit jedem Home Assistant, in dem die Wecker-Helfer und -Skripte gleich heissen
+(`input_boolean.wecker_1_aktiv`, `script.wecker_starten` usw.). Den Rest erkennt sie selbst:
+- **Wetter**: die eingetragene Wetter-Entität, sonst die erste `weather.*`
+- **Lautsprecher (Musik)**: die eingetragenen, sonst alle Music-Assistant-Player
+- **Lichter**: Helfer `input_text.wecker_lichter` mit Licht-IDs (mit Komma getrennt),
+  z. B. `light.ecklampe, light.nachttisch`; ohne Helfer die Standardlichter
+
+Die Standardwerte stehen oben in `app/src/main/assets/index.html` im Objekt `E`.
