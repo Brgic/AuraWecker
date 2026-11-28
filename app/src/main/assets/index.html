@@ -358,14 +358,18 @@ function fname(id) { var n = at(id, 'friendly_name'); return n ? String(n) : id.
 function resolveEntities() {
   WE = S[E.weather] ? E.weather : (Object.keys(S).filter(function (k) { return k.indexOf('weather.') === 0; }).sort()[0] || E.weather);
   OT = S[E.outTemp] ? E.outTemp : null;
-  var pl = E.players.filter(function (x) { return S[x.id]; });
+  // Eingetragene Lautsprecher nur, wenn sie hier wirklich Music-Assistant-Lautsprecher sind
+  // (gleiche IDs können in einem anderen HA z. B. ein Fernseher sein)
+  var isSpeaker = function (k) {
+    return S[k] && at(k, 'mass_player_type') === 'player' && at(k, 'device_class') !== 'tv' && S[k].state !== 'unavailable';
+  };
+  var pl = E.players.filter(function (x) { return isSpeaker(x.id); });
   if (!pl.length) {
     var seen = {};
     // Nur echte Lautsprecher aus Music Assistant: keine Fernseher, Displays oder Gruppen
     var def = st(E.speakerDefault);
     pl = Object.keys(S).filter(function (k) {
-      return k.indexOf('media_player.') === 0 && at(k, 'mass_player_type') === 'player' &&
-        at(k, 'device_class') !== 'tv' && S[k].state !== 'unavailable';
+      return k.indexOf('media_player.') === 0 && isSpeaker(k);
     }).sort(function (x, y) {
       if (x === def) return -1; if (y === def) return 1;
       return fname(x).localeCompare(fname(y), 'de');
