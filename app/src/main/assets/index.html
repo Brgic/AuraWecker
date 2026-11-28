@@ -117,6 +117,27 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
 .vrow svg{width:6vmin;height:6vmin;color:var(--mut);flex:none;margin-right:3vmin}
 .hint{color:var(--dim);text-align:center;padding:8vmin 2vmin;font-size:4vmin}
 
+/* Musik: alles auf einem Bildschirm, ohne Scrollen */
+#shMusic .sh-head{padding:3vmin 4vmin 1vmin}
+#shMusic .sh-head h2{font-size:5.4vmin}
+#shMusic .x{width:10vmin;height:10vmin}
+#musicBody{overflow:hidden;display:flex;flex-direction:column;padding:0 4vmin 3vmin}
+#musicBody .mchips{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:0 -4vmin 2vmin;padding:0 4vmin;flex:none;-webkit-overflow-scrolling:touch}
+#musicBody .mchips::-webkit-scrollbar{display:none}
+#musicBody .mchips .chip{flex:none;margin:0 1.4vmin 0 0;font-size:3.5vmin;padding:2.2vmin 3vmin}
+.mnow{display:flex;align-items:center;flex:1;min-height:0}
+.mnow .art{width:32vmin;height:32vmin;margin:0 4vmin 0 0;flex:none;border-radius:4vmin}
+.mnow .art svg{width:12vmin;height:12vmin}
+.mmeta{min-width:0;flex:1}
+.mmeta .mt{font-size:5vmin;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mmeta .ma{font-size:3.8vmin}
+.mgrp{font-size:3.2vmin;color:var(--mut);margin-top:2vmin}
+.mgrp span{color:var(--acc);padding:1vmin 0}
+#musicBody .ctl{margin:2vmin 0 1vmin;flex:none}
+#musicBody .ctl button{width:13vmin;height:13vmin;margin:0 3vmin}
+#musicBody .ctl .pp{width:16vmin;height:16vmin}
+#musicBody .vrow{flex:none}
+
 /* Licht */
 .lname{font-size:4.6vmin}
 .lsub{font-size:3.2vmin;color:var(--mut);margin-top:.6vmin}
@@ -672,17 +693,17 @@ function renderMusicSheet() {
   if (!$('shMusic').classList.contains('open') || volDrag) return;
   var pid = currentPlayer(), p = S[pid];
   var all = allMode();
-  var h = '<div class="chips" style="margin:0 -.8vmin 3vmin;justify-content:center">' + PL.map(function (x) {
+  var h = '<div class="mchips">' + PL.map(function (x) {
     return '<button class="chip' + (!all && x.id === pid ? ' sel' : '') + '" data-act="player" data-v="' + x.id + '">' + esc(x.name) + '</button>';
   }).join('') + (PL.length > 1 ? '<button class="chip' + (all ? ' sel' : '') + '" data-act="all">Alle</button>' : '') + '</div>';
+  var grp = '';
   if (all) {
     var n = groupedCount(pid);
-    h += '<div class="lsub" style="text-align:center;margin:-1vmin 0 2vmin">' +
-      (n >= PL.length ? 'Alle ' + PL.length + ' Lautsprecher verbunden' : n + ' von ' + PL.length + ' verbunden') +
-      ' · <span data-act="split" style="color:var(--acc)">Trennen</span></div>';
+    grp = '<div class="mgrp">' + (n >= PL.length ? 'Alle ' + PL.length + ' verbunden' : n + ' von ' + PL.length + ' verbunden') +
+      ' · <span data-act="split">Trennen</span></div>';
   }
   if (!p || p.state === 'unavailable') {
-    h += '<div class="hint">Lautsprecher nicht erreichbar</div>';
+    h += grp + '<div class="hint">Lautsprecher nicht erreichbar</div>';
   } else {
     var a = p.attributes || {}, pic = a.entity_picture_local || a.entity_picture || '';
     if (pic && pic.charAt(0) === '/') pic = baseUrl() + pic;
@@ -692,11 +713,11 @@ function renderMusicSheet() {
       var vs = PL.map(function (x) { return at(x.id, 'volume_level'); }).filter(function (v) { return typeof v === 'number'; });
       if (vs.length) vol = Math.round(vs.reduce(function (s2, v) { return s2 + v; }, 0) / vs.length * 100);
     }
-    h += '<div class="pl"><div class="art" style="' + (pic ? 'background-image:url(\'' + esc(pic) + '\')' : '') + '">' + (pic ? '' : SVG.note) + '</div>' +
-      '<div class="mt">' + esc(a.media_title || (playing ? '' : 'Nichts läuft')) + '</div>' +
-      '<div class="ma">' + esc(a.media_artist || '') + '</div>' +
+    h += '<div class="mnow"><div class="art" style="' + (pic ? 'background-image:url(\'' + esc(pic) + '\')' : '') + '">' + (pic ? '' : SVG.note) + '</div>' +
+      '<div class="mmeta"><div class="mt">' + esc(a.media_title || (playing ? '' : 'Nichts läuft')) + '</div>' +
+      '<div class="ma">' + esc(a.media_artist || '') + '</div>' + grp + '</div></div>' +
       '<div class="ctl"><button data-act="prev">' + SVG.prev + '</button><button class="pp" data-act="pp">' + (playing ? SVG.pause : SVG.play) + '</button><button data-act="next">' + SVG.next + '</button></div>' +
-      '<div class="vrow">' + SVG.vol + '<input type="range" min="0" max="100" step="2" value="' + vol + '" data-act="vol"></div></div>';
+      '<div class="vrow">' + SVG.vol + '<input type="range" min="0" max="100" step="2" value="' + vol + '" data-act="vol"></div>';
   }
   $('musicBody').innerHTML = h;
 }
