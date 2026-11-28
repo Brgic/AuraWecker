@@ -321,9 +321,15 @@ function resolveEntities() {
   var pl = E.players.filter(function (x) { return S[x.id]; });
   if (!pl.length) {
     var seen = {};
+    // Nur echte Lautsprecher aus Music Assistant: keine Fernseher, Displays oder Gruppen
+    var def = st(E.speakerDefault);
     pl = Object.keys(S).filter(function (k) {
-      return k.indexOf('media_player.') === 0 && at(k, 'mass_player_type') !== undefined;
-    }).sort().map(function (k) {
+      return k.indexOf('media_player.') === 0 && at(k, 'mass_player_type') === 'player' &&
+        at(k, 'device_class') !== 'tv' && S[k].state !== 'unavailable';
+    }).sort(function (x, y) {
+      if (x === def) return -1; if (y === def) return 1;
+      return fname(x).localeCompare(fname(y), 'de');
+    }).map(function (k) {
       var n = fname(k); seen[n] = (seen[n] || 0) + 1;
       return {name: seen[n] > 1 ? n + ' ' + seen[n] : n, id: k};
     });
