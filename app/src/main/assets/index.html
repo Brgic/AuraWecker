@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>AuraWecker</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -161,6 +161,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
 
 /* Einstellungen */
 #tapzone{position:absolute;top:0;left:0;width:16vmin;height:16vmin;z-index:30}
+/* Geräte mit Kamera-Aussparung (z. B. Pixel): Bedienelemente daneben, Hintergrund läuft durch */
+#dock{left:calc(4vmin + env(safe-area-inset-left, 0px));right:calc(4vmin + env(safe-area-inset-right, 0px))}
+#conn{right:calc(3.5vmin + env(safe-area-inset-right, 0px))}
+#tapzone{left:env(safe-area-inset-left, 0px)}
+.sheet{padding-left:env(safe-area-inset-left, 0px);padding-right:env(safe-area-inset-right, 0px)}
+#ring{padding-left:calc(6vmin + env(safe-area-inset-left, 0px));padding-right:calc(6vmin + env(safe-area-inset-right, 0px))}
 #settings{z-index:40}
 .fld{margin-bottom:3vmin}
 .fld label{display:block;color:var(--mut);font-size:3.2vmin;margin-bottom:1.4vmin}
