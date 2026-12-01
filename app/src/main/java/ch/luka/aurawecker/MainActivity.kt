@@ -111,7 +111,6 @@ class MainActivity : Activity() {
     }
 
     @Suppress("DEPRECATION")
-    @Suppress("DEPRECATION")
     private fun hideSystemUi() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // Neuere Android-Versionen: echter Vollbildmodus ohne Status- und Navigationsleiste
