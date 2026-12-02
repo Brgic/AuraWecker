@@ -99,6 +99,21 @@ body.peek #stage{filter:sepia(.6) brightness(.55)}
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:9vmin;background:transparent;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:1.6vmin;border-radius:1vmin;background:#2a2a30}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;height:7vmin;border-radius:50%;background:var(--acc);margin-top:-2.7vmin;border:0}
+.song{display:flex;align-items:center;margin-top:3vmin;padding-top:3vmin;border-top:1px solid rgba(255,255,255,.07)}
+.song .sn{flex:1;min-width:0;font-size:3.8vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .sn.empty{color:var(--dim)}
+.song button{border:0;border-radius:99px;background:var(--acc);color:#0a0a0c;font-weight:600;font-size:3.4vmin;padding:2.2vmin 4vmin;margin-left:3vmin;flex:none}
+#shSong{z-index:45}
+.sbar{display:flex;padding:0 4vmin 2vmin}
+.sbar input{flex:1;min-width:0;background:#18181d;border:1px solid #26262c;color:#f2f2f4;border-radius:99px;padding:2.6vmin 4vmin;font-size:4vmin;font-family:inherit;outline:none;-webkit-user-select:text;user-select:text}
+.sbar button{border:0;border-radius:99px;background:var(--acc);color:#0a0a0c;font-weight:600;font-size:3.6vmin;padding:0 5vmin;margin-left:2vmin}
+.trk{display:flex;align-items:center;padding:2vmin 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.trk:active{background:rgba(255,180,84,.12)}
+.trk .ti{width:11vmin;height:11vmin;border-radius:2vmin;background:#18181d center/cover no-repeat;flex:none;margin-right:3.4vmin}
+.trk .tt{min-width:0;flex:1}
+.trk .tn{font-size:3.9vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .ta{font-size:3.2vmin;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.6vmin}
+.trk.sel .tn{color:var(--acc)}
 .big{width:100%;border:0;border-radius:4vmin;padding:4vmin;font-size:4.4vmin;font-weight:600;background:rgba(255,255,255,.08);color:#f2f2f4}
 .big.acc{background:var(--acc);color:#0a0a0c}
 
@@ -219,6 +234,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7vmin;heig
     <div class="sh-body" id="musicBody"></div>
   </div>
 
+  <!-- Lied für den Wecker suchen -->
+  <div class="sheet" id="shSong">
+    <div class="sh-head"><h2>Lied wählen</h2><button class="x" id="songClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sbar"><input type="search" id="songQ" placeholder="Titel oder Interpret" autocomplete="off" autocorrect="off" spellcheck="false"><button id="songGo">Suchen</button></div>
+    <div class="sh-body" id="songBody"></div>
+  </div>
+
   <!-- Licht -->
   <div class="sheet" id="shLight">
     <div class="sh-head"><h2>Licht</h2><button class="x" data-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -276,6 +298,10 @@ var E = {
   snoozeTimer: 'timer.wecker_schlummer',
   room: 'input_select.wecker_raum',
   music: 'input_select.wecker_musik',
+  // Einzelnes Lied statt Playlist (nur wenn es diese Helfer in HA gibt)
+  song: 'input_text.wecker_lied',
+  songName: 'input_text.wecker_lied_name',
+  songOption: 'Einzelnes Lied',
   volume: 'input_number.wecker_lautstarke',
   snoozeMin: 'input_number.wecker_schlummer_minuten',
   speakerDefault: 'input_text.wecker_lautsprecher_steuerung',
@@ -436,7 +462,14 @@ function connect() {
     else if (m.type === 'auth_ok') {
       retry = 0; setConn(true, 'Verbunden mit Home Assistant ' + (m.ha_version || ''));
       ws.send(JSON.stringify({id: msgId++, type: 'subscribe_entities'}));
+      request({type: 'config_entries/get', domain: 'music_assistant'}, function (r) {
+        maEntry = r && r.length ? r[0].entry_id : null;
+      });
     } else if (m.type === 'event' && m.event && (m.event.a || m.event.c || m.event.r)) applyDiff(m.event);
+    else if (m.type === 'result' && reqCb[m.id]) {
+      var cb = reqCb[m.id]; delete reqCb[m.id];
+      cb(m.success ? m.result : null, m.success ? null : (m.error && m.error.message) || 'Fehler');
+    }
     else if (m.type === 'result' && m.success === false && m.error) toast('Fehler: ' + m.error.message);
   };
   ws.onclose = function () {
@@ -460,6 +493,14 @@ function applyDiff(ev) {
   if (ev.r) ev.r.forEach(function (rid) { delete S[rid]; });
   scheduleRender();
 }
+/* Anfrage mit Antwort (z. B. Suche in Music Assistant) */
+var reqCb = {};
+function request(msg, cb) {
+  if (!ws || !connected) { cb(null, 'Keine Verbindung zu Home Assistant'); return; }
+  msg.id = msgId++; reqCb[msg.id] = cb;
+  ws.send(JSON.stringify(msg));
+}
+var maEntry = null;
 function call(domain, service, data, entity) {
   if (!ws || !connected) { toast('Keine Verbindung zu Home Assistant'); return; }
   var m = {id: msgId++, type: 'call_service', domain: domain, service: service, service_data: data || {}};
@@ -610,6 +651,11 @@ function alarmTime(i) {
   var t = st(E.alarms[i].time) || '06:30:00', p = t.split(':');
   return {h: +p[0], m: +p[1]};
 }
+function songRow() {
+  var n = st(E.songName), ok = st(E.song) && n && n !== 'unknown';
+  return '<div class="song"><div class="sn' + (ok ? '' : ' empty') + '">' + (ok ? '♪ ' + esc(n) : 'Noch kein Lied gewählt') + '</div>' +
+    '<button data-act="song">' + (ok ? 'Ändern' : 'Lied wählen') + '</button></div>';
+}
 function renderAlarmSheet() {
   if (!$('shAlarm').classList.contains('open')) return;
   var h = '';
@@ -641,7 +687,8 @@ function renderAlarmSheet() {
   h += '<div class="card"><div class="lbl">Raum</div><div class="chips" style="margin-top:0">' +
     rooms.map(function (r) { return '<button class="chip' + (st(E.room) === r ? ' sel' : '') + '" data-act="sel" data-e="room" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="card"><div class="lbl">Musik</div><div class="chips" style="margin-top:0">' +
-    musics.map(function (r) { return '<button class="chip' + (st(E.music) === r ? ' sel' : '') + '" data-act="sel" data-e="music" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div></div>';
+    musics.filter(function (r) { return r !== E.songOption || S[E.song]; }).map(function (r) { return '<button class="chip' + (st(E.music) === r ? ' sel' : '') + '" data-act="sel" data-e="music" data-v="' + esc(r) + '">' + esc(r) + '</button>'; }).join('') + '</div>' +
+    (S[E.song] && st(E.music) === E.songOption ? songRow() : '') + '</div>';
   h += '<div class="card"><div class="lbl">Lautstärke <b id="vLbl">' + vol + ' %</b></div>' +
     '<input type="range" min="5" max="80" step="5" value="' + vol + '" data-act="num" data-e="volume" data-lbl="vLbl" data-u=" %">' +
     '<div class="lbl" style="margin-top:2vmin">Schlummern <b id="sLbl">' + snz + ' Min</b></div>' +
@@ -660,6 +707,7 @@ function alarmAction(el) {
   else if (act === 'preset') { sendWd(i, PRESETS[+el.getAttribute('data-v')].d); renderAlarmSheet(); renderDock(); }
   else if (act === 'days') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, a.days); }
   else if (act === 'sel') { call('input_select', 'select_option', {option: el.getAttribute('data-v')}, E[el.getAttribute('data-e')]); }
+  else if (act === 'song') openSong();
   else if (act === 'test') { call('script', 'turn_on', {}, E.scriptStart); toast('Wecker wird getestet'); }
   else if (/^[hm][+-]$/.test(act)) {
     var t = alarmTime(i);
@@ -804,8 +852,57 @@ function openSheet(id) {
   if (id === 'shMusic') renderMusicSheet();
   if (id === 'settings') fillSettings();
 }
-function closeSheets() { openSheet(null); }
-window.onAndroidBack = closeSheets;
+function closeSheets() { openSheet(null); closeSong(); }
+
+/* Lied-Suche für den Wecker */
+var songResults = [];
+function openSong() {
+  $('shSong').classList.add('open');
+  renderSongs(songResults.length ? null : 'Titel oder Interpret eingeben und „Suchen“ tippen.');
+  setTimeout(function () { try { $('songQ').focus(); } catch (e) {} }, 350);
+}
+function closeSong() { $('shSong').classList.remove('open'); try { $('songQ').blur(); } catch (e) {} }
+function renderSongs(msg) {
+  if (msg) { $('songBody').innerHTML = '<div class="hint">' + esc(msg) + '</div>'; return; }
+  var cur = st(E.song);
+  $('songBody').innerHTML = songResults.map(function (t, i) {
+    var img = t.image || (t.album && t.album.image) || '';
+    var artists = (t.artists || []).map(function (a) { return a.name; }).join(', ');
+    return '<div class="trk' + (t.uri === cur ? ' sel' : '') + '" data-i="' + i + '"><div class="ti" style="' + (img ? 'background-image:url(\'' + esc(img) + '\')' : '') + '"></div>' +
+      '<div class="tt"><div class="tn">' + esc(t.name) + '</div><div class="ta">' + esc(artists + (t.album && t.album.name ? ' · ' + t.album.name : '')) + '</div></div></div>';
+  }).join('');
+}
+function searchSongs() {
+  var q = $('songQ').value.trim();
+  if (!q) return;
+  try { $('songQ').blur(); } catch (e) {}
+  if (!maEntry) { renderSongs('Music Assistant wurde in Home Assistant nicht gefunden.'); return; }
+  renderSongs('Suche …');
+  request({type: 'call_service', domain: 'music_assistant', service: 'search', return_response: true,
+    service_data: {config_entry_id: maEntry, name: q, media_type: ['track'], limit: 25}}, function (r, err) {
+    if (err) { renderSongs('Fehler bei der Suche: ' + err); return; }
+    var resp = (r && r.response) || {};
+    songResults = resp.tracks || [];
+    if (!songResults.length) renderSongs('Nichts gefunden.'); else renderSongs();
+  });
+}
+function pickSong(t) {
+  var artists = (t.artists || []).map(function (a) { return a.name; }).join(', ');
+  var name = (t.name + (artists ? ' – ' + artists : '')).slice(0, 250);
+  call('input_text', 'set_value', {value: t.uri}, E.song);
+  call('input_text', 'set_value', {value: name}, E.songName);
+  call('input_select', 'select_option', {option: E.songOption}, E.music);
+  toast('Wecker-Lied: ' + t.name);
+  closeSong();
+}
+$('songGo').onclick = searchSongs;
+$('songQ').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); searchSongs(); } });
+$('songClose').onclick = closeSong;
+$('songBody').addEventListener('click', function (e) {
+  var el = e.target.closest ? e.target.closest('.trk') : null;
+  if (el) pickSong(songResults[+el.getAttribute('data-i')]);
+});
+window.onAndroidBack = function () { if ($('shSong').classList.contains('open')) closeSong(); else closeSheets(); };
 
 $('btnAlarm').onclick = function () { openSheet('shAlarm'); };
 $('dkAlarm').onclick = function () { openSheet('shAlarm'); };
