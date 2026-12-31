@@ -408,7 +408,28 @@ var ws = null, msgId = 1, connected = false, retry = 0, retryTimer = null;
 /* Entitäten passend zum verbundenen Home Assistant ermitteln */
 var PL = E.players.slice(), LT = E.lights.slice(), WE = E.weather, OT = E.outTemp;
 function fname(id) { var n = at(id, 'friendly_name'); return n ? String(n) : id.split('.')[1]; }
+/* Integration „AuraWecker“ (Marketplace): feste Entity-IDs, wird automatisch erkannt */
+var E_OLD = JSON.parse(JSON.stringify(E)), INT = false;
+var E_INT = {
+  alarms: [1, 2, 3, 4].map(function (n) {
+    return {name: 'Wecker ' + n, on: 'switch.aurawecker_wecker_' + n, time: 'time.aurawecker_wecker_' + n + '_zeit',
+      days: 'none.none', wd: 'text.aurawecker_wecker_' + n + '_wochentage'};
+  }),
+  ringing: 'binary_sensor.aurawecker_klingelt', snoozeTimer: 'sensor.aurawecker_schlummer_ende',
+  room: 'select.aurawecker_raum', music: 'select.aurawecker_musik',
+  song: 'text.aurawecker_lied', songName: 'text.aurawecker_lied_name',
+  volume: 'number.aurawecker_lautstaerke', snoozeMin: 'number.aurawecker_schlummer_minuten',
+  scriptStart: 'button.aurawecker_testen', scriptStop: 'button.aurawecker_stoppen', scriptSnooze: 'button.aurawecker_schlummern'
+};
+function applyIntegration() {
+  var on = !!S[E_INT.ringing];
+  if (on === INT) return;
+  INT = on;
+  var src = on ? E_INT : E_OLD;
+  Object.keys(E_INT).forEach(function (k) { E[k] = JSON.parse(JSON.stringify(src[k])); });
+}
 function resolveEntities() {
+  applyIntegration();
   WE = S[E.weather] ? E.weather : (Object.keys(S).filter(function (k) { return k.indexOf('weather.') === 0; }).sort()[0] || E.weather);
   OT = S[E.outTemp] ? E.outTemp : null;
   // Eingetragene Lautsprecher nur, wenn sie hier wirklich Music-Assistant-Lautsprecher sind
@@ -417,6 +438,8 @@ function resolveEntities() {
     return S[k] && at(k, 'mass_player_type') === 'player' && at(k, 'device_class') !== 'tv' && S[k].state !== 'unavailable';
   };
   var pl = E.players.filter(function (x) { return isSpeaker(x.id); });
+  var ip = INT ? at(E.ringing, 'speakers') : null;
+  if (ip && ip.length) pl = ip.filter(function (k) { return S[k]; }).map(function (k) { return {name: fname(k), id: k}; });
   if (!pl.length) {
     var seen = {};
     // Nur echte Lautsprecher aus Music Assistant: keine Fernseher, Displays oder Gruppen
@@ -432,7 +455,7 @@ function resolveEntities() {
     });
   }
   if (pl.length) PL = pl;
-  var lt = [], raw = st(E.lightsHelper);
+  var lt = [], raw = INT ? (at(E.ringing, 'lights') || []).join(',') : st(E.lightsHelper);
   if (raw && raw !== 'unknown' && raw !== 'unavailable') {
     String(raw).split(/[,;\s]+/).forEach(function (id) { if (id.indexOf('light.') === 0 && S[id]) lt.push({name: fname(id), id: id}); });
   }
@@ -503,6 +526,13 @@ function request(msg, cb) {
 var maEntry = null;
 function call(domain, service, data, entity) {
   if (!ws || !connected) { toast('Keine Verbindung zu Home Assistant'); return; }
+  var ed = entity ? String(entity).split('.')[0] : domain;
+  if (entity && ed !== domain) {
+    // alte Helfer-Dienste auf die Entitäten der Integration umsetzen
+    if (ed === 'button') { service = 'press'; data = {}; }
+    else if (service === 'set_datetime') service = 'set_value';
+    domain = ed;
+  }
   var m = {id: msgId++, type: 'call_service', domain: domain, service: service, service_data: data || {}};
   if (entity) m.target = {entity_id: entity};
   ws.send(JSON.stringify(m));
@@ -635,8 +665,9 @@ function renderDock() {
   else { dk.classList.add('none'); $('alTime').textContent = 'Aus'; $('alText').textContent = 'Kein Wecker'; $('nightalarm').textContent = ''; }
 
   var tm = S[E.snoozeTimer], si = $('snoozeinfo');
-  if (tm && tm.state === 'active' && tm.attributes.finishes_at) {
-    var f = new Date(tm.attributes.finishes_at);
+  var fin = !tm ? null : (tm.state === 'active' ? tm.attributes.finishes_at : (/^\d{4}-/.test(tm.state) ? tm.state : null));
+  if (fin) {
+    var f = new Date(fin);
     si.style.display = 'block'; si.textContent = 'Schlummern bis ' + pad(f.getHours()) + ':' + pad(f.getMinutes()) + '  ·  tippen zum Beenden';
   } else si.style.display = 'none';
 }

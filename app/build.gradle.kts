@@ -11,8 +11,8 @@ android {
         applicationId = "ch.luka.aurawecker"
         minSdk = 26          // NSPanel Pro läuft mit Android 8.1 (API 27)
         targetSdk = 34
-        versionCode = 12
-        versionName = "2.1"
+        versionCode = 13
+        versionName = "2.2"
     }
 
     // Fester Schlüssel: nur so lässt sich die App per Update über die alte Version installieren
