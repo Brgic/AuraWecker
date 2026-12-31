@@ -43,3 +43,7 @@ Die App läuft mit jedem Home Assistant, in dem die Wecker-Helfer und -Skripte g
   z. B. `light.ecklampe, light.nachttisch`; ohne Helfer die Standardlichter
 
 Die Standardwerte stehen oben in `app/src/main/assets/index.html` im Objekt `E`.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE).
